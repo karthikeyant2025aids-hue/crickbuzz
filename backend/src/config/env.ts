@@ -29,7 +29,7 @@ const envSchema = z.object({
   CRICKET_DAILY_REQUEST_BUDGET: z.coerce.number().int().min(1).max(100000).default(80),
   AI_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
   GEMINI_API_KEY: z.string().default(''),
-  GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GROQ_API_KEY: z.string().default(''),
   GROQ_MODEL: z.string().default('llama-3.1-8b-instant'),
   AI_DAILY_REQUEST_BUDGET: z.coerce.number().int().min(1).max(100000).default(200),

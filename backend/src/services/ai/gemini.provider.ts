@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
 import type { AICompletionRequest, AICompletionResponse, AIProvider } from './aiProvider.interface.js';
 import { canConsumeAIQuota, recordAIUsage } from './quota.service.js';
 
@@ -13,7 +14,7 @@ export class GeminiAIProvider implements AIProvider {
     if (!this.isConfigured()) {
       throw new Error('GEMINI_API_KEY not configured');
     }
-    const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
+    const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
 
     const controller = new AbortController();
@@ -153,12 +154,20 @@ export async function runAICompletion(
       status: 'ok',
     });
     return resp;
-  } catch {
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const safeMsg = rawMsg.replace(/key=[^&\s]+/gi, 'key=[REDACTED]');
+    logger.warn('AI completion failed; using deterministic fallback', {
+      feature: req.feature,
+      provider: provider.name,
+      model: env.GEMINI_MODEL,
+      error: safeMsg,
+    });
     await recordAIUsage({
       feature: req.feature,
       provider: provider.name,
       success: false,
-      status: 'error',
+      status: safeMsg.includes('429') ? 'quota_exhausted' : 'error',
     });
     return null;
   }
