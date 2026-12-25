@@ -4,8 +4,10 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config();
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+  dotenv.config();
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
