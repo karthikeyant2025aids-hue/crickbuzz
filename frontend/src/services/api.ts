@@ -3,8 +3,29 @@ import axios from 'axios';
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-export const WS_BASE_URL =
-  import.meta.env.VITE_WS_URL || 'ws://localhost:5000/ws';
+function resolveWsBaseUrl(): string {
+  const explicit = import.meta.env.VITE_WS_URL?.trim();
+  if (explicit) {
+    // Prevent mixed-content blocking when served over HTTPS
+    if (typeof window !== 'undefined' && window.location.protocol === 'https:' && explicit.startsWith('ws://')) {
+      return explicit.replace(/^ws:\/\//i, 'wss://');
+    }
+    return explicit;
+  }
+  const apiUrl = import.meta.env.VITE_API_URL?.trim();
+  if (apiUrl) {
+    try {
+      const parsed = new URL(apiUrl);
+      const wsProto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${parsed.host}/ws`;
+    } catch {
+      // fall through to localhost default
+    }
+  }
+  return 'ws://localhost:5000/ws';
+}
+
+export const WS_BASE_URL = resolveWsBaseUrl();
 
 const TOKEN_KEY = 'krikbuzz_token';
 
