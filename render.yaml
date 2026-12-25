@@ -29,7 +29,7 @@ services:
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.8-flash
       - key: AI_DAILY_REQUEST_BUDGET
         value: 200
       - key: MONGODB_URI

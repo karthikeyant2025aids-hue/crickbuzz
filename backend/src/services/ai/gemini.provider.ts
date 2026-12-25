@@ -13,7 +13,7 @@ export class GeminiAIProvider implements AIProvider {
     if (!this.isConfigured()) {
       throw new Error('GEMINI_API_KEY not configured');
     }
-    const model = env.GEMINI_MODEL || 'gemini-2.0-flash';
+    const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
 
     const controller = new AbortController();
