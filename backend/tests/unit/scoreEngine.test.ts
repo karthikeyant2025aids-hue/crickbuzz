@@ -188,6 +188,28 @@ describe('Provider Normalizer, AI Guards & Demo Script', () => {
     expect(m!.status).toBe('live');
   });
 
+  it('attributes comma-separated CricketData inning labels to the leading batting team', () => {
+    const m = normalizeCricApiMatch({
+      id: 'th-uzb-1',
+      name: 'Thailand vs Uzbekistan, 4th T20I',
+      matchType: 't20',
+      status: 'Thailand won by 5 wkts',
+      matchStarted: true,
+      matchEnded: true,
+      teams: ['Thailand', 'Uzbekistan'],
+      teamInfo: [
+        { name: 'Thailand', shortname: 'THAI' },
+        { name: 'Uzbekistan', shortname: 'UZB' },
+      ],
+      score: [
+        { r: 130, w: 3, o: 20, inning: 'uzbekistan Inning 1' },
+        { r: 133, w: 5, o: 14.2, inning: 'Thailand,Uzbekistan Inning 1' },
+      ],
+    });
+    expect(m!.inningsScores[0].battingTeamShort).toBe('UZB');
+    expect(m!.inningsScores[1].battingTeamShort).toBe('THAI');
+  });
+
   it('rejects hallucinated numbers in AI responses', () => {
     expect(validateNumbersAgainstFacts('Top scorer has 54 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(true);
     expect(validateNumbersAgainstFacts('Top scorer has 99 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(false);

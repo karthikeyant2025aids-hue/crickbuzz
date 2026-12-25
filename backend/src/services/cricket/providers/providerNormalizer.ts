@@ -102,9 +102,17 @@ export function normalizeCricApiMatch(item: CricApiMatchItem): NormalizedProvide
 
   const rawScores = Array.isArray(item.score) ? item.score : [];
   const inningsScores: InningsScoreDTO[] = rawScores.map((s, idx) => {
-    const inningLabel = (s.inning || '').toLowerCase();
-    const isTeam1 = inningLabel.includes(name1.toLowerCase()) || inningLabel.includes(short1.toLowerCase());
-    const team = isTeam1 ? teams[1] : teams[0];
+    const rawLabel = (s.inning || '').toLowerCase().replace(/\binning\s*\d*/g, '').trim();
+    const battingToken = rawLabel.split(',')[0].trim();
+    const matches0 =
+      battingToken.length > 0 &&
+      (battingToken.includes(name0.toLowerCase()) ||
+        (short0.length >= 2 && battingToken === short0.toLowerCase()));
+    const matches1 =
+      battingToken.length > 0 &&
+      (battingToken.includes(name1.toLowerCase()) ||
+        (short1.length >= 2 && battingToken === short1.toLowerCase()));
+    const team = matches0 ? teams[0] : matches1 ? teams[1] : idx === 0 ? teams[0] : teams[1];
     const legalBalls = providerOversToLegalBalls(s.o);
     const runs = typeof s.r === 'number' ? s.r : 0;
     const wickets = typeof s.w === 'number' ? s.w : 0;
