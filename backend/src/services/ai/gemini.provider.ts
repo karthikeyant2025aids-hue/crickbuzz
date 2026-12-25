@@ -133,7 +133,7 @@ export async function runAICompletion(
   const provider = getActiveAIProvider();
   if (!provider) return null;
 
-  const hasBudget = await canConsumeAIQuota();
+  const hasBudget = await canConsumeAIQuota(req.feature);
   if (!hasBudget) {
     await recordAIUsage({
       feature: req.feature,

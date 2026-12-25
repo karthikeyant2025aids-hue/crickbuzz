@@ -6,11 +6,17 @@ function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export async function canConsumeAIQuota(): Promise<boolean> {
+export async function canConsumeAIQuota(feature?: AIFeature): Promise<boolean> {
   const today = todayKey();
   const rows = await AIUsage.find({ date: today }).select('requestCount').lean();
   const totalToday = rows.reduce((sum, r) => sum + (r.requestCount || 0), 0);
-  return totalToday < env.AI_DAILY_REQUEST_BUDGET;
+  // Reserve 25% of daily budget strictly for interactive features (chat moderation & ask_match)
+  // so background commentary/summary ticks can never starve fan chat moderation!
+  const isBackground = feature === 'commentary' || feature === 'summary';
+  const effectiveCap = isBackground
+    ? Math.floor(env.AI_DAILY_REQUEST_BUDGET * 0.75)
+    : env.AI_DAILY_REQUEST_BUDGET;
+  return totalToday < effectiveCap;
 }
 
 export async function recordAIUsage(params: {
@@ -21,13 +27,14 @@ export async function recordAIUsage(params: {
   status?: string;
 }): Promise<void> {
   const today = todayKey();
+  const isLocalSkip = params.status === 'quota_exhausted';
   await AIUsage.findOneAndUpdate(
     { date: today, feature: params.feature, provider: params.provider },
     {
       $inc: {
-        requestCount: 1,
+        requestCount: isLocalSkip ? 0 : 1,
         successCount: params.success ? 1 : 0,
-        failureCount: params.success ? 0 : 1,
+        failureCount: !params.success && !isLocalSkip ? 1 : 0,
         tokenUsage: params.tokenUsage ?? 0,
       },
       $set: { status: params.status || (params.success ? 'ok' : 'error') },
