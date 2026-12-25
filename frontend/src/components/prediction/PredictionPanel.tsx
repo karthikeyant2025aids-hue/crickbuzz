@@ -71,14 +71,21 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
               </div>
               <p className="mt-0.5 text-xs text-[#64748B]">
                 Exact bucket: <strong>+10 pts</strong> • Adjacent bucket: <strong>+3 pts</strong>{' '}
-                • Non-adjacent: 0 pts
+                • Non-adjacent: 0 pts (extras included; locks on 1st ball incl. wide/no-ball)
               </p>
             </div>
-            {match.predictionAvailability.enabled && (
-              <Badge tone="brand">
-                Innings {targetInnings} • Over {displayOver}
-              </Badge>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {match.currentScore && (
+                <Badge tone="neutral">
+                  Now: {match.currentScore.overs} ov
+                </Badge>
+              )}
+              {match.predictionAvailability.enabled && (
+                <Badge tone="brand">
+                  Target: Inn {targetInnings}, Over {displayOver}
+                </Badge>
+              )}
+            </div>
           </div>
 
           {!match.predictionAvailability.enabled ? (

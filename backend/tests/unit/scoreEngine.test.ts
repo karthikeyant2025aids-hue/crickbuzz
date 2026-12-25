@@ -17,7 +17,11 @@ import {
   normalizeCricApiMatch,
   providerOversToLegalBalls,
 } from '../../src/services/cricket/providers/providerNormalizer.js';
-import { validateNumbersAgainstFacts } from '../../src/services/ai/askMatch.service.js';
+import {
+  validateNumbersAgainstFacts,
+  validatePlayerStatAssociations,
+} from '../../src/services/ai/askMatch.service.js';
+import { generateFallbackCommentary } from '../../src/services/ai/commentary.service.js';
 import { checkLocalAbuseFilter } from '../../src/services/ai/moderation.service.js';
 import { DEMO_SCRIPT } from '../../src/services/simulator/matchScript.js';
 
@@ -213,6 +217,47 @@ describe('Provider Normalizer, AI Guards & Demo Script', () => {
   it('rejects hallucinated numbers in AI responses', () => {
     expect(validateNumbersAgainstFacts('Top scorer has 54 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(true);
     expect(validateNumbersAgainstFacts('Top scorer has 99 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(false);
+  });
+
+  it('catches swapped player-to-stat associations in AI responses', () => {
+    const facts = [
+      { name: 'Kabir Nair', allowedNumbers: [34, 15] },
+      { name: 'Dev Patel', allowedNumbers: [55, 27] },
+    ];
+    expect(validatePlayerStatAssociations('Kabir Nair scored 34 runs off 15 balls.', facts)).toBe(true);
+    // 55 exists in Dev Patel's stats, NOT Kabir Nair's -> MUST fail!
+    expect(validatePlayerStatAssociations('Kabir Nair scored 55 runs off 27 balls.', facts)).toBe(false);
+  });
+
+  it('generates deterministic fallback commentary for key delivery types', () => {
+    const base = {
+      matchId: 'demo',
+      cycle: 1,
+      seq: 1,
+      innings: 1,
+      overNumber: 0,
+      deliveryNumber: 1,
+      displayOver: '0.1',
+      battingTeamId: 'tA',
+      bowlingTeamId: 'tB',
+      batterId: 'p1',
+      batterName: 'Aarav Mehta',
+      nonStrikerId: 'p2',
+      nonStrikerName: 'Kabir Nair',
+      bowlerId: 'b1',
+      bowlerName: 'Harsh Tiwari',
+      batterRuns: 6,
+      extras: emptyExtras(),
+      totalRuns: 6,
+      extraType: 'none' as const,
+      isLegalDelivery: true,
+      isWicket: false,
+      scoreAfter: { runs: 6, wickets: 0, legalBalls: 1, overs: '0.1' },
+      timestamp: new Date().toISOString(),
+    };
+    expect(generateFallbackCommentary(base)).toContain('SIX!');
+    expect(generateFallbackCommentary({ ...base, batterRuns: 0, totalRuns: 0 })).toContain('Dot ball');
+    expect(generateFallbackCommentary({ ...base, isWicket: true, dismissalType: 'bowled' })).toContain('WICKET!');
   });
 
   it('blocks abusive chat locally while permitting normal cheering', () => {

@@ -99,74 +99,103 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
           }
         />
       ) : (
-        <ul className="divide-y divide-[#E2E8F0]">
-          {filtered.map((entry) => (
-            <li
-              key={`${entry.ballSeq}-${entry.id}`}
-              className={`flex items-start gap-3 py-3.5 ${
-                entry.isWicket
-                  ? 'bg-red-50/60 -mx-4 px-4 sm:-mx-5 sm:px-5'
-                  : entry.isBoundary
-                    ? 'bg-amber-50/40 -mx-4 px-4 sm:-mx-5 sm:px-5'
-                    : ''
-              }`}
-            >
-              <div className="flex flex-col items-center shrink-0 w-12">
-                <span className="text-xs font-extrabold text-[#10243A] tabular-score">
-                  {entry.displayOver}
+        <div className="space-y-4">
+          {Array.from(
+            filtered.reduce((map, entry) => {
+              const overIdx = Math.floor(Number(String(entry.displayOver).split('.')[0]) || 0);
+              const key = `${entry.innings}-${overIdx}`;
+              const list = map.get(key) || { innings: entry.innings, overLabel: overIdx + 1, runs: 0, wickets: 0, items: [] as CommentaryEntryDTO[] };
+              list.runs += entry.totalRuns;
+              if (entry.isWicket) list.wickets += 1;
+              list.items.push(entry);
+              map.set(key, list);
+              return map;
+            }, new Map<string, { innings: number; overLabel: number; runs: number; wickets: number; items: CommentaryEntryDTO[] }>())
+          ).map(([groupKey, group]) => (
+            <div key={groupKey} className="space-y-1">
+              <div className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-1.5 text-[11px] font-bold text-[#10243A] tabular-score">
+                <span>
+                  Innings {group.innings} • Over {group.overLabel}
                 </span>
-                <span
-                  className={`mt-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
-                    entry.isWicket
-                      ? 'bg-[#E53935] text-white'
-                      : entry.totalRuns >= 6
-                        ? 'bg-[#087F5B] text-white'
-                        : entry.totalRuns === 4
-                          ? 'bg-[#F5A623] text-[#10243A]'
-                          : 'bg-slate-200 text-[#10243A]'
-                  }`}
-                >
-                  {entry.isWicket ? 'W' : entry.totalRuns}
+                <span className="text-[#64748B]">
+                  {group.runs} run{group.runs === 1 ? '' : 's'}
+                  {group.wickets > 0 ? ` • ${group.wickets} wkt` : ''}
                 </span>
               </div>
+              <ul className="divide-y divide-[#E2E8F0]">
+                {group.items.map((entry) => (
+                  <li
+                    key={`${entry.ballSeq}-${entry.id}`}
+                    className={`flex items-start gap-3 py-3.5 ${
+                      entry.isWicket
+                        ? 'bg-red-50/60 -mx-4 px-4 sm:-mx-5 sm:px-5'
+                        : entry.isBoundary
+                          ? 'bg-amber-50/40 -mx-4 px-4 sm:-mx-5 sm:px-5'
+                          : ''
+                    }`}
+                  >
+                    <div className="flex flex-col items-center shrink-0 w-12">
+                      <span className="text-xs font-extrabold text-[#10243A] tabular-score">
+                        {entry.displayOver}
+                      </span>
+                      <span
+                        className={`mt-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          entry.isWicket
+                            ? 'bg-[#E53935] text-white'
+                            : entry.totalRuns >= 6
+                              ? 'bg-[#087F5B] text-white'
+                              : entry.totalRuns === 4
+                                ? 'bg-[#F5A623] text-[#10243A]'
+                                : 'bg-slate-200 text-[#10243A]'
+                        }`}
+                      >
+                        {entry.isWicket ? 'W' : entry.totalRuns}
+                      </span>
+                    </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                  <span className="text-xs font-semibold text-[#64748B]">
-                    {entry.bowlerName} to {entry.batterName}
-                  </span>
-                  {entry.generationType === 'ai' && (
-                    <Badge tone="brand" className="text-[10px] py-0">
-                      <Sparkles className="h-2.5 w-2.5" /> AI
-                    </Badge>
-                  )}
-                  {entry.generationType === 'provider' && (
-                    <Badge tone="neutral" className="text-[10px] py-0">
-                      Provider
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-sm leading-relaxed text-[#10243A]">{entry.text}</p>
-                <p className="mt-1 text-[11px] text-[#64748B]">
-                  Innings {entry.innings} • {new Date(entry.timestamp).toLocaleTimeString()}
-                </p>
-              </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                        <span className="text-xs font-semibold text-[#64748B]">
+                          {entry.bowlerName} to {entry.batterName}
+                        </span>
+                        {entry.generationType === 'ai' ? (
+                          <Badge tone="brand" className="text-[10px] py-0">
+                            <Sparkles className="h-2.5 w-2.5" /> AI
+                          </Badge>
+                        ) : entry.generationType === 'provider' ? (
+                          <Badge tone="neutral" className="text-[10px] py-0">
+                            Provider
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral" className="text-[10px] py-0">
+                            Fact
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm leading-relaxed text-[#10243A]">{entry.text}</p>
+                      <p className="mt-1 text-[11px] text-[#64748B]">
+                        Innings {entry.innings} • {new Date(entry.timestamp).toLocaleTimeString()}
+                      </p>
+                    </div>
 
-              <button
-                type="button"
-                onClick={() => handleCopy(entry)}
-                aria-label="Copy commentary"
-                className="shrink-0 rounded-lg p-1.5 text-[#64748B] hover:bg-white hover:text-[#10243A]"
-              >
-                {copiedId === entry.id ? (
-                  <Check className="h-4 w-4 text-[#087F5B]" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-            </li>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(entry)}
+                      aria-label="Copy commentary"
+                      className="shrink-0 rounded-lg p-1.5 text-[#64748B] hover:bg-white hover:text-[#10243A]"
+                    >
+                      {copiedId === entry.id ? (
+                        <Check className="h-4 w-4 text-[#087F5B]" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
 
       {hasMore && onLoadOlder && (

@@ -150,6 +150,28 @@ export async function refreshEventInsight(
       timeoutMs: 4500,
     });
 
+    const highlights: string[] = [];
+    highlights.push(
+      `${cur.battingTeamShort} scored ${cur.runs}/${cur.wickets} in ${cur.overs} overs (run rate ${cur.runRate}).`
+    );
+    if (ctx.scorecard.topScorer) {
+      highlights.push(
+        `Top scorer: ${ctx.scorecard.topScorer.name} (${ctx.scorecard.topScorer.teamShort}) with ${ctx.scorecard.topScorer.runs} off ${ctx.scorecard.topScorer.ballsFaced} balls.`
+      );
+    }
+    if (ctx.scorecard.highestWicketTaker) {
+      highlights.push(
+        `Leading bowler: ${ctx.scorecard.highestWicketTaker.name} (${ctx.scorecard.highestWicketTaker.teamShort}) with ${ctx.scorecard.highestWicketTaker.wickets}/${ctx.scorecard.highestWicketTaker.runsConceded}.`
+      );
+    }
+    if (highlights.length < 3 && ctx.match.target) {
+      highlights.push(`Target set for the chase: ${ctx.match.target} runs.`);
+    }
+    if (highlights.length < 3 && ctx.match.resultText) {
+      highlights.push(`Result: ${ctx.match.resultText}`);
+    }
+    const threeBullets = highlights.slice(0, 3);
+
     await MatchInsight.findOneAndUpdate(
       { matchId, cycle, type },
       {
@@ -161,7 +183,7 @@ export async function refreshEventInsight(
                 ? 'Match Result Summary'
                 : 'Match Situation',
           content: ai?.text || deterministic,
-          bullets: [],
+          bullets: type === 'situation' ? [] : threeBullets,
           generationType: ai ? 'ai' : 'fallback',
           seq,
           generatedAt: new Date(),

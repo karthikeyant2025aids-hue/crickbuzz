@@ -80,6 +80,15 @@ export const AdminDashboardPage: React.FC = () => {
     },
   });
 
+  const toggleMatchMut = useMutation({
+    mutationFn: (matchId: string) => adminService.toggleMatch(matchId),
+    onSuccess: () => {
+      toast.push('Match visibility updated', 'success');
+      void qc.invalidateQueries({ queryKey: ['admin', 'overview'] });
+    },
+    onError: (err) => toast.push(extractApiError(err, 'Failed to toggle match'), 'error'),
+  });
+
   if (!user || user.role !== 'admin') {
     return (
       <EmptyState
@@ -94,7 +103,7 @@ export const AdminDashboardPage: React.FC = () => {
     return <Skeleton className="h-96 rounded-2xl" />;
   }
 
-  const { stats, simulator, provider, aiUsage } = overview;
+  const { stats, simulator, provider, aiUsage, matches = [], recentAudit = [] } = overview;
 
   return (
     <div className="space-y-6">
@@ -189,6 +198,9 @@ export const AdminDashboardPage: React.FC = () => {
               <Sparkles className="h-3.5 w-3.5 text-[#087F5B]" />
               AI today: <strong>{aiUsage.requestsUsedToday}</strong>/{aiUsage.dailyBudget} (
               {aiUsage.totalTokensToday} tok)
+              {aiUsage.commentaryQueue && (
+                <> • Q: {aiUsage.commentaryQueue.queued} ({aiUsage.commentaryQueue.cachedScriptBalls} cached)</>
+              )}
             </div>
           </div>
         </Card>
@@ -264,6 +276,76 @@ export const AdminDashboardPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        )}
+      </Card>
+
+      {/* Match Visibility Controls */}
+      <Card>
+        <h2 className="text-base font-bold text-[#10243A] mb-3">
+          Match Visibility ({matches.length})
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
+                <th className="py-2 pr-3">Match</th>
+                <th className="px-2 py-2">Source</th>
+                <th className="px-2 py-2">Status</th>
+                <th className="py-2 pl-2 text-right">Visibility</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
+              {matches.slice(0, 15).map((m: { id: string; title: string; sourceType: string; status: string; isEnabled?: boolean }) => (
+                <tr key={m.id}>
+                  <td className="py-2 pr-3 font-semibold text-[#10243A] max-w-xs truncate">
+                    {m.title}
+                  </td>
+                  <td className="px-2 py-2">
+                    <Badge tone={m.sourceType === 'demo' ? 'demo' : 'brand'}>{m.sourceType}</Badge>
+                  </td>
+                  <td className="px-2 py-2 text-[#64748B] capitalize">{m.status}</td>
+                  <td className="py-2 pl-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleMatchMut.mutate(m.id)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                        m.isEnabled !== false
+                          ? 'border-emerald-200 bg-emerald-50 text-[#087F5B]'
+                          : 'border-slate-300 bg-slate-100 text-[#64748B]'
+                      }`}
+                    >
+                      {m.isEnabled !== false ? 'Visible' : 'Hidden'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Admin Action Audit Log */}
+      <Card>
+        <h2 className="text-base font-bold text-[#10243A] mb-3">Admin Action History</h2>
+        {recentAudit.length === 0 ? (
+          <p className="text-xs text-[#64748B]">No admin actions logged yet.</p>
+        ) : (
+          <ul className="divide-y divide-[#E2E8F0] text-xs">
+            {recentAudit.slice(0, 15).map((a: { _id?: string; action: string; adminEmail: string; targetType: string; targetId?: string; createdAt: string }, idx: number) => (
+              <li key={a._id || idx} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <strong className="text-[#10243A]">{a.action}</strong> on{' '}
+                  <span className="text-[#64748B]">
+                    {a.targetType} {a.targetId ? `(${a.targetId})` : ''}
+                  </span>{' '}
+                  by <strong>{a.adminEmail}</strong>
+                </span>
+                <span className="text-[11px] text-[#64748B]">
+                  {new Date(a.createdAt).toLocaleString()}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>

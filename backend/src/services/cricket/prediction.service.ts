@@ -25,6 +25,9 @@ export async function submitPrediction(params: {
   if (match.status !== 'live') {
     throw new AppError(400, 'MATCH_NOT_LIVE', 'Predictions are only open during live matches');
   }
+  if (match.sourceType === 'demo' && match.simulatorState?.phase === 'match_end') {
+    throw new AppError(400, 'MATCH_ENDED', 'Current demo cycle has ended; wait for the next cycle');
+  }
   if (match.dataGranularity === 'snapshot_only' || match.isDelayed) {
     throw new AppError(
       400,

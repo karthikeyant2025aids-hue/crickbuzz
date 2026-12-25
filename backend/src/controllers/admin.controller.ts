@@ -8,6 +8,7 @@ import { Prediction } from '../models/Prediction.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
 import { toChatDTO, toMatchDTO } from '../utils/mappers.js';
+import { getCommentaryQueueStats } from '../services/ai/commentary.service.js';
 import { getAIUsageSummary } from '../services/ai/quota.service.js';
 import { getProviderStatus, syncRealMatches } from '../services/cricket/providers/providerSync.service.js';
 import { controlSimulator } from '../services/simulator/simulator.service.js';
@@ -53,7 +54,7 @@ export async function getAdminOverview(_req: Request, res: Response, next: NextF
       },
       simulator,
       provider,
-      aiUsage,
+      aiUsage: { ...aiUsage, commentaryQueue: getCommentaryQueueStats() },
       matches: matches.map(toMatchDTO),
       recentAudit,
     });

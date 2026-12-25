@@ -42,12 +42,12 @@ import { AnalyticsPanel } from '../components/analytics/AnalyticsPanel';
 type TabId = 'overview' | 'commentary' | 'scorecard' | 'predict' | 'chat' | 'analytics' | 'ai';
 
 const TABS: { id: TabId; label: string; icon: React.FC<{ className?: string }> }[] = [
-  { id: 'overview', label: 'Overview', icon: Activity },
-  { id: 'commentary', label: 'Commentary', icon: MessageSquareText },
+  { id: 'overview', label: 'Live', icon: Activity },
   { id: 'scorecard', label: 'Scorecard', icon: Table2 },
-  { id: 'predict', label: 'Predict', icon: Zap },
-  { id: 'chat', label: 'Fan Zone', icon: MessageCircle },
+  { id: 'commentary', label: 'Commentary', icon: MessageSquareText },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'predict', label: 'Predictions', icon: Zap },
+  { id: 'chat', label: 'Fan Chat', icon: MessageCircle },
   { id: 'ai', label: 'Ask AI', icon: Sparkles },
 ];
 
@@ -226,9 +226,9 @@ export const MatchCentrePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Live Scoreboard Header */}
-      <section className="rounded-3xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E2E8F0]">
+      {/* Live Scoreboard Header (high-contrast dark sports dashboard card) */}
+      <section className="rounded-3xl border border-[#1E3A5F] bg-[#10243A] p-5 sm:p-6 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10">
           <div className="flex flex-wrap items-center gap-2">
             {match.status === 'live' ? (
               <Badge tone="live">
@@ -240,14 +240,16 @@ export const MatchCentrePage: React.FC = () => {
             <Badge tone={match.sourceType === 'demo' ? 'demo' : 'brand'}>
               {match.sourceType === 'demo' ? (
                 <>
-                  <Radio className="h-3 w-3" /> Demo Simulator (Cycle {match.currentCycle})
+                  <Radio className="h-3 w-3" /> Demo Sim (Cycle {match.currentCycle})
                 </>
+              ) : match.dataGranularity === 'snapshot_only' ? (
+                'Real Match (Snapshot)'
               ) : (
                 'Real Match'
               )}
             </Badge>
             {match.isDelayed && <Badge tone="amber">Data Delayed</Badge>}
-            <span className="text-xs font-medium text-[#64748B]">{match.series}</span>
+            <span className="text-xs font-medium text-slate-300">{match.series}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -258,8 +260,8 @@ export const MatchCentrePage: React.FC = () => {
               aria-label="Toggle favourite team"
               className={`rounded-xl border p-2 transition ${
                 isFav
-                  ? 'border-red-200 bg-red-50 text-[#E53935]'
-                  : 'border-[#E2E8F0] text-[#64748B] hover:bg-slate-50'
+                  ? 'border-red-400/50 bg-red-500/20 text-red-300'
+                  : 'border-white/15 text-slate-300 hover:bg-white/10'
               }`}
             >
               <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
@@ -284,54 +286,70 @@ export const MatchCentrePage: React.FC = () => {
         )}
 
         <div className="mt-4 grid gap-4 md:grid-cols-3 md:items-center">
-          <div className="md:col-span-2 space-y-2">
-            <h1 className="text-lg sm:text-2xl font-extrabold text-[#10243A]">{match.title}</h1>
-            <p className="text-xs text-[#64748B]">
+          <div className="md:col-span-2 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {match.teams.map((t) => (
+                <span
+                  key={t.id}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  <span
+                    className="flex h-5 w-5 items-center justify-center rounded-md text-[9px] font-extrabold text-white"
+                    style={{ backgroundColor: t.color || '#087F5B' }}
+                  >
+                    {t.shortName.slice(0, 2)}
+                  </span>
+                  {t.shortName}
+                </span>
+              ))}
+            </div>
+            <h1 className="text-lg sm:text-2xl font-extrabold text-white">{match.title}</h1>
+            <p className="text-xs text-slate-300">
               {match.venue} • {match.format.toUpperCase()} ({match.oversPerInnings} overs)
               {match.lastSyncedAt && (
-                <> • Updated {new Date(match.lastSyncedAt).toLocaleTimeString()}</>
+                <> • Last updated {new Date(match.lastSyncedAt).toLocaleTimeString()}</>
               )}
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-0.5">
               {match.resultText ? (
                 <Badge tone="brand" className="text-xs px-3 py-1">
                   {match.resultText}
                 </Badge>
               ) : match.statusNote ? (
-                <span className="text-xs font-semibold text-[#087F5B]">{match.statusNote}</span>
+                <span className="text-xs font-semibold text-[#45d3a3]">{match.statusNote}</span>
               ) : null}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#F5F7FA] p-4 text-left md:text-right tabular-score">
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 text-left md:text-right tabular-score">
             {cur ? (
               <>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   {cur.battingTeamShort} • Innings {cur.innings}
                 </p>
-                <p className="text-4xl font-extrabold text-[#10243A] leading-tight">
+                <p className="text-4xl font-extrabold text-white leading-tight">
                   {cur.runs}/{cur.wickets}
                 </p>
-                <p className="text-sm font-semibold text-[#64748B]">
-                  Overs {cur.overs} • CRR <strong className="text-[#10243A]">{cur.runRate}</strong>
+                <p className="text-sm font-semibold text-slate-300">
+                  Overs {cur.overs} • CRR <strong className="text-white">{cur.runRate}</strong>
                 </p>
                 {typeof match.target === 'number' && cur.innings === 2 && (
-                  <p className="mt-1 text-xs font-bold text-[#087F5B]">
+                  <p className="mt-1 text-xs font-bold text-[#45d3a3]">
                     Target {match.target} • Need {match.runsRequired ?? 0} off{' '}
                     {match.ballsRemaining ?? 0} (RRR {match.requiredRunRate ?? '—'})
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-sm font-semibold text-[#64748B]">Score awaiting first update</p>
+              <p className="text-sm font-semibold text-slate-300">Score awaiting first update</p>
             )}
           </div>
         </div>
 
         {/* Recent Deliveries Strip */}
         {recentBalls.length > 0 && (
-          <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-[#E2E8F0] pt-4 no-scrollbar">
-            <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+          <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-white/10 pt-4 no-scrollbar">
+            <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-300">
               Recent
             </span>
             {recentBalls.slice(-12).map((b) => (

@@ -3,9 +3,37 @@ import { Ball } from '../../models/Ball.js';
 import { Commentary } from '../../models/Commentary.js';
 import { toCommentaryDTO } from '../../utils/mappers.js';
 import { broadcastToMatch } from '../websocket/broadcaster.js';
+import { validateNumbersAgainstFacts } from './askMatch.service.js';
 import { runAICompletion } from './gemini.provider.js';
 
 const scriptCommentaryCache = new Map<string, string>();
+const MAX_SCRIPT_CACHE = 600;
+
+// Bounded background async queue so AI commentary runs for EVERY ball without blocking delivery broadcasts
+const MAX_QUEUE_SIZE = 120;
+const MAX_CONCURRENCY = 2;
+const MAX_RETRIES = 1;
+
+interface CommentaryJob {
+  ball: BallDTO;
+  attempt: number;
+}
+
+const queue: CommentaryJob[] = [];
+let activeWorkers = 0;
+
+export function getCommentaryQueueStats() {
+  return {
+    queued: queue.length,
+    activeWorkers,
+    cachedScriptBalls: scriptCommentaryCache.size,
+  };
+}
+
+export function clearCommentaryCacheForTests() {
+  scriptCommentaryCache.clear();
+  queue.length = 0;
+}
 
 /**
  * Generates an instant factual fallback line strictly from stored delivery fields.
@@ -42,12 +70,51 @@ export function generateFallbackCommentary(ball: BallDTO): string {
   return `${prefix}, ${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'}.`;
 }
 
+function enqueueAIUpgrade(ball: BallDTO): void {
+  if (queue.length >= MAX_QUEUE_SIZE) {
+    // Drop oldest non-wicket job when queue is full to protect memory and prioritize wickets
+    const dropIdx = queue.findIndex((j) => !j.ball.isWicket);
+    if (dropIdx >= 0) queue.splice(dropIdx, 1);
+    else return;
+  }
+  queue.push({ ball, attempt: 0 });
+  drainQueue();
+}
+
+function drainQueue(): void {
+  while (activeWorkers < MAX_CONCURRENCY && queue.length > 0) {
+    const job = queue.shift()!;
+    activeWorkers += 1;
+    void upgradeCommentaryWithAI(job)
+      .catch(() => undefined)
+      .finally(() => {
+        activeWorkers -= 1;
+        if (queue.length > 0) drainQueue();
+      });
+  }
+}
+
 /**
- * Publishes fallback commentary immediately, then upgrades asynchronously with AI
- * (cached by scriptBallId for demo cycles) without blocking delivery broadcast.
+ * Publishes deterministic fallback commentary immediately for EVERY ball,
+ * then asynchronously upgrades EVERY delivery via the bounded AI queue
+ * (reusing scriptBallId cache across demo cycles).
  */
 export async function recordAndBroadcastCommentary(ball: BallDTO): Promise<void> {
-  const cachedAi = ball.scriptBallId ? scriptCommentaryCache.get(ball.scriptBallId) : undefined;
+  let cachedAi = ball.scriptBallId ? scriptCommentaryCache.get(ball.scriptBallId) : undefined;
+  // Persistent cache across server restarts: check if MongoDB already holds verified AI commentary for this scriptBallId
+  if (!cachedAi && ball.scriptBallId) {
+    const existingAi = await Commentary.findOne({
+      scriptBallId: ball.scriptBallId,
+      generationType: 'ai',
+    })
+      .select('text')
+      .lean<{ text?: string } | null>()
+      .catch(() => null);
+    if (existingAi?.text) {
+      cachedAi = existingAi.text;
+      scriptCommentaryCache.set(ball.scriptBallId, cachedAi);
+    }
+  }
   const text = cachedAi || generateFallbackCommentary(ball);
   const generationType: 'ai' | 'fallback' = cachedAi ? 'ai' : 'fallback';
 
@@ -75,7 +142,13 @@ export async function recordAndBroadcastCommentary(ball: BallDTO): Promise<void>
 
   await Ball.updateOne(
     { matchId: ball.matchId, seq: ball.seq },
-    { $set: { commentaryText: doc.text, commentaryType: doc.generationType, commentaryStatus: doc.generationType } }
+    {
+      $set: {
+        commentaryText: doc.text,
+        commentaryType: doc.generationType,
+        commentaryStatus: doc.generationType,
+      },
+    }
   ).catch(() => undefined);
 
   broadcastToMatch(ball.matchId, {
@@ -87,63 +160,78 @@ export async function recordAndBroadcastCommentary(ball: BallDTO): Promise<void>
     data: toCommentaryDTO(doc),
   });
 
-  // Only attempt AI commentary for key moments (boundaries / wickets) to protect daily budget
-  const isKeyBall = ball.isWicket || ball.batterRuns === 4 || ball.batterRuns === 6;
-  if (!cachedAi && isKeyBall) {
-    setImmediate(() => {
-      void upgradeCommentaryWithAI(ball);
-    });
+  if (!cachedAi) {
+    enqueueAIUpgrade(ball);
   }
 }
 
-async function upgradeCommentaryWithAI(ball: BallDTO): Promise<void> {
-  try {
-    const facts = {
-      over: ball.displayOver,
-      bowler: ball.bowlerName,
-      batter: ball.batterName,
-      runs: ball.totalRuns,
-      extraType: ball.extraType,
-      isWicket: ball.isWicket,
-      dismissalType: ball.dismissalType,
-      scoreAfter: `${ball.scoreAfter.runs}/${ball.scoreAfter.wickets}`,
-    };
+async function upgradeCommentaryWithAI(job: CommentaryJob): Promise<void> {
+  const { ball, attempt } = job;
+  const factsObj = {
+    over: ball.displayOver,
+    bowler: ball.bowlerName,
+    batter: ball.batterName,
+    batterRuns: ball.batterRuns,
+    totalRuns: ball.totalRuns,
+    extraType: ball.extraType,
+    isWicket: ball.isWicket,
+    dismissedPlayer: ball.dismissedPlayerName || null,
+    dismissalType: ball.dismissalType || null,
+    fielder: ball.fielderName || null,
+    scoreAfter: `${ball.scoreAfter.runs}/${ball.scoreAfter.wickets}`,
+  };
+  const factsJson = JSON.stringify(factsObj);
 
-    const ai = await runAICompletion({
-      feature: 'commentary',
-      systemPrompt:
-        'Write exactly ONE crisp, factual cricket commentary line using ONLY the given delivery JSON. Do NOT invent shot type, field position, bowling speed, or crowd reaction.',
-      userPrompt: JSON.stringify(facts),
-      maxTokens: 60,
-      timeoutMs: 4000,
-    });
-    if (!ai) return;
+  const ai = await runAICompletion({
+    feature: 'commentary',
+    systemPrompt:
+      'Write exactly ONE crisp, factual cricket commentary line using ONLY the given delivery JSON. Do NOT invent shot type, field position, bowling speed, or player names. Only mention numbers that appear in the JSON.',
+    userPrompt: factsJson,
+    maxTokens: 90,
+    timeoutMs: 6000,
+  });
 
-    if (ball.scriptBallId) {
-      scriptCommentaryCache.set(ball.scriptBallId, ai.text);
+  if (!ai) {
+    if (attempt < MAX_RETRIES) {
+      queue.push({ ball, attempt: attempt + 1 });
     }
-
-    const updated = await Commentary.findOneAndUpdate(
-      { matchId: ball.matchId, ballSeq: ball.seq },
-      { $set: { text: ai.text, generationType: 'ai' } },
-      { new: true }
-    );
-    if (!updated) return;
-
-    await Ball.updateOne(
-      { matchId: ball.matchId, seq: ball.seq },
-      { $set: { commentaryText: ai.text, commentaryType: 'ai', commentaryStatus: 'ai' } }
-    );
-
-    broadcastToMatch(ball.matchId, {
-      type: 'commentary',
-      eventId: `comm-ai-${ball.matchId}-${ball.seq}`,
-      matchId: ball.matchId,
-      cycle: ball.cycle,
-      ballSeq: ball.seq,
-      data: toCommentaryDTO(updated),
-    });
-  } catch {
-    // Fallback commentary is already published; never break live updates
+    return;
   }
+
+  const oneLine = ai.text.replace(/\s+/g, ' ').trim();
+
+  // Grounding check: reject AI line if it hallucinates numbers absent from stored delivery facts
+  if (!oneLine || !validateNumbersAgainstFacts(oneLine, factsJson)) {
+    return;
+  }
+
+  // Cache by scriptBallId so future demo cycles reuse AI commentary without spending quota
+  if (ball.scriptBallId) {
+    if (scriptCommentaryCache.size >= MAX_SCRIPT_CACHE) {
+      const oldest = scriptCommentaryCache.keys().next().value;
+      if (oldest) scriptCommentaryCache.delete(oldest);
+    }
+    scriptCommentaryCache.set(ball.scriptBallId, oneLine);
+  }
+
+  const updated = await Commentary.findOneAndUpdate(
+    { matchId: ball.matchId, ballSeq: ball.seq },
+    { $set: { text: oneLine, generationType: 'ai' } },
+    { new: true }
+  );
+  if (!updated) return;
+
+  await Ball.updateOne(
+    { matchId: ball.matchId, seq: ball.seq },
+    { $set: { commentaryText: oneLine, commentaryType: 'ai', commentaryStatus: 'ai' } }
+  ).catch(() => undefined);
+
+  broadcastToMatch(ball.matchId, {
+    type: 'commentary',
+    eventId: `comm-ai-${ball.matchId}-${ball.seq}`,
+    matchId: ball.matchId,
+    cycle: ball.cycle,
+    ballSeq: ball.seq,
+    data: toCommentaryDTO(updated),
+  });
 }

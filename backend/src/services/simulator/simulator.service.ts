@@ -5,9 +5,11 @@ import { Ball } from '../../models/Ball.js';
 import { Match, type IMatch } from '../../models/Match.js';
 import { Player } from '../../models/Player.js';
 import { Team } from '../../models/Team.js';
+import { User } from '../../models/User.js';
 import { toBallDTO } from '../../utils/mappers.js';
 import { recordAndBroadcastCommentary } from '../ai/commentary.service.js';
 import { refreshEventInsight } from '../ai/summary.service.js';
+import { createNotificationSafe } from '../notifications/notification.service.js';
 import {
   lockPredictionsForOver,
   scorePredictionsForOver,
@@ -398,8 +400,13 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
     ).catch((err) => logger.warn('Failed to score predictions', { error: String(err) }));
   }
 
-  // 4) Record & broadcast instant fallback commentary (plus async AI upgrade on key balls)
+  // 4) Record & broadcast instant fallback commentary (plus async AI upgrade on every ball via bounded queue)
   void recordAndBroadcastCommentary(ballDTO).catch(() => undefined);
+
+  // 4b) Send persistent deduplicated wicket notifications to opted-in subscribers
+  if (ballDTO.isWicket) {
+    void notifyWicketSubscribers(ballDTO).catch(() => undefined);
+  }
 
   // 5) Emit innings_end / match_end & refresh cached insights on meaningful milestones
   if (inningsEnded) {
@@ -492,4 +499,27 @@ export async function controlSimulator(
     lastTickAt: match.simulatorState.lastTickAt?.toISOString() ?? null,
     nextCycleAt: match.simulatorState.nextCycleAt?.toISOString() ?? null,
   };
+}
+
+async function notifyWicketSubscribers(ball: BallDTO): Promise<void> {
+  const subscribers = await User.find({ 'notificationPreferences.wickets': true })
+    .select('_id')
+    .limit(200)
+    .lean<{ _id: unknown }[]>();
+
+  if (subscribers.length === 0) return;
+  const dismissed = ball.dismissedPlayerName || ball.batterName;
+  const title = `WICKET! ${dismissed} out`;
+  const message = `${ball.bowlerName} struck at ${ball.displayOver}. Score is ${ball.scoreAfter.runs}/${ball.scoreAfter.wickets}.`;
+
+  for (const sub of subscribers) {
+    await createNotificationSafe({
+      userId: String(sub._id),
+      matchId: ball.matchId,
+      dedupKey: `wkt:${ball.matchId}:${ball.seq}`,
+      type: 'wicket',
+      title,
+      message,
+    });
+  }
 }

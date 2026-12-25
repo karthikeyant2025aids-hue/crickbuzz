@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Send, Sparkles, Trash2 } from 'lucide-react';
+import { Mic, MicOff, Send, Sparkles, Trash2 } from 'lucide-react';
 import { aiService } from '../../services/feature.services';
 import { extractApiError } from '../../services/api';
 import { Badge, Card } from '../common/UI';
@@ -11,10 +11,28 @@ const SUGGESTED = [
   'What is the current score?',
   'What happened in the last over?',
   'Who is batting now?',
+  'Who is bowling now?',
+  'How many runs are required?',
+  'Summarize the innings',
   'Summarize the last five overs.',
-  'What is the current partnership?',
   'Give me three match highlights.',
 ];
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => BrowserSpeechRecognition;
+  webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+};
 
 interface ChatTurn {
   id: string;
@@ -27,6 +45,39 @@ interface ChatTurn {
 export const AskMatchPanel: React.FC<{ matchId: string }> = ({ matchId }) => {
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<ChatTurn[]>([]);
+  const [listening, setListening] = useState(false);
+
+  const SpeechCtor =
+    typeof window !== 'undefined'
+      ? (window as SpeechWindow).SpeechRecognition ||
+        (window as SpeechWindow).webkitSpeechRecognition
+      : undefined;
+
+  const toggleVoice = () => {
+    if (!SpeechCtor || listening) {
+      setListening(false);
+      return;
+    }
+    try {
+      const rec = new SpeechCtor();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+      rec.onresult = (evt) => {
+        const transcript = evt.results?.[0]?.[0]?.transcript || '';
+        if (transcript) {
+          setQuestion(transcript);
+          submitQuestion(transcript);
+        }
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  };
 
   const askMut = useMutation({
     mutationFn: (q: string) => aiService.ask(matchId, q),
@@ -168,9 +219,24 @@ export const AskMatchPanel: React.FC<{ matchId: string }> = ({ matchId }) => {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={300}
-          placeholder="Ask anything grounded in this match..."
+          placeholder={listening ? 'Listening...' : 'Ask anything grounded in this match...'}
           className="flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm focus:border-[#087F5B] focus:outline-none"
         />
+        {SpeechCtor && (
+          <button
+            type="button"
+            onClick={toggleVoice}
+            aria-label={listening ? 'Stop voice input' : 'Ask with voice'}
+            title="Voice Ask the Match"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
+              listening
+                ? 'border-red-300 bg-red-50 text-[#E53935]'
+                : 'border-[#E2E8F0] bg-white text-[#10243A] hover:border-[#087F5B]'
+            }`}
+          >
+            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
         <button
           type="submit"
           disabled={!question.trim() || askMut.isPending}
