@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: krikbuzz-live-api
+    runtime: node
+    plan: starter
+    region: singapore
+    rootDir: .
+    buildCommand: npm install --include=dev && npm run build:shared && npm run build:backend
+    startCommand: node backend/dist/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: SIMULATOR_ENABLED
+        value: true
+      - key: SIMULATOR_INTERVAL_MS
+        value: 3000
+      - key: CRICKET_PROVIDER
+        value: cricketdata
+      - key: CRICKET_API_BASE_URL
+        value: https://api.cricapi.com/v1
+      - key: CRICKET_POLL_INTERVAL_MS
+        value: 180000
+      - key: CRICKET_DAILY_REQUEST_BUDGET
+        value: 80
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: AI_DAILY_REQUEST_BUDGET
+        value: 200
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CRICKET_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

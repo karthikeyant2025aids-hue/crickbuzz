@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calculateEconomy,
+  calculateRunRate,
+  calculateStrikeRate,
+  formatOvers,
+  getRunsBucket,
+  scorePredictionBucket,
+} from '@krikbuzz/shared';
+import {
+  computeInningsScorecard,
+  emptyExtras,
+  isBowlerWicket,
+  type ScoreBallInput,
+} from '../../src/services/cricket/scoreEngine.service.js';
+import {
+  normalizeCricApiMatch,
+  providerOversToLegalBalls,
+} from '../../src/services/cricket/providers/providerNormalizer.js';
+import { validateNumbersAgainstFacts } from '../../src/services/ai/askMatch.service.js';
+import { checkLocalAbuseFilter } from '../../src/services/ai/moderation.service.js';
+import { DEMO_SCRIPT } from '../../src/services/simulator/matchScript.js';
+
+const teamA = { id: 'tA', name: 'Team A', shortName: 'TMA' };
+const teamB = { id: 'tB', name: 'Team B', shortName: 'TMB' };
+
+function makeBall(overrides: Partial<ScoreBallInput>): ScoreBallInput {
+  return {
+    innings: 1,
+    overNumber: 0,
+    deliveryNumber: 1,
+    displayOver: '0.1',
+    battingTeamId: 'tA',
+    bowlingTeamId: 'tB',
+    batterId: 'p1',
+    batterName: 'Batter One',
+    nonStrikerId: 'p2',
+    nonStrikerName: 'Batter Two',
+    bowlerId: 'b1',
+    bowlerName: 'Bowler One',
+    batterRuns: 0,
+    extras: emptyExtras(),
+    totalRuns: 0,
+    extraType: 'none',
+    isLegalDelivery: true,
+    isWicket: false,
+    ...overrides,
+  };
+}
+
+describe('Shared Cricket Math & Prediction Rules', () => {
+  it('formats overs notation correctly (4.3 = 27 legal balls)', () => {
+    expect(formatOvers(0)).toBe('0.0');
+    expect(formatOvers(6)).toBe('1.0');
+    expect(formatOvers(27)).toBe('4.3');
+  });
+
+  it('guards against division by zero', () => {
+    expect(calculateRunRate(10, 0)).toBe(0);
+    expect(calculateStrikeRate(5, 0)).toBe(0);
+    expect(calculateEconomy(12, 0)).toBe(0);
+  });
+
+  it('maps runs to buckets and scores exact / adjacent / non-adjacent correctly', () => {
+    expect(getRunsBucket(0)).toBe('0-5');
+    expect(getRunsBucket(5)).toBe('0-5');
+    expect(getRunsBucket(6)).toBe('6-10');
+    expect(getRunsBucket(10)).toBe('6-10');
+    expect(getRunsBucket(11)).toBe('11+');
+    expect(getRunsBucket(15)).toBe('11+');
+
+    expect(scorePredictionBucket('6-10', '6-10')).toBe(10);
+    expect(scorePredictionBucket('6-10', '11+')).toBe(3);
+    expect(scorePredictionBucket('6-10', '0-5')).toBe(3);
+    expect(scorePredictionBucket('0-5', '11+')).toBe(0);
+    expect(scorePredictionBucket('11+', '0-5')).toBe(0);
+  });
+});
+
+describe('Score Engine', () => {
+  it('handles wides, no-balls, byes, leg-byes, and run-outs accurately', () => {
+    const balls: ScoreBallInput[] = [
+      // Legal dot
+      makeBall({ deliveryNumber: 1, displayOver: '0.1', batterRuns: 0, totalRuns: 0 }),
+      // Wide (illegal, not ball faced, charged to bowler)
+      makeBall({
+        deliveryNumber: 2,
+        displayOver: '0.2',
+        extraType: 'wide',
+        isLegalDelivery: false,
+        extras: { ...emptyExtras(), wides: 1, total: 1 },
+        totalRuns: 1,
+      }),
+      // No-ball with boundary 4 (illegal, counts as ball faced, 5 charged to bowler)
+      makeBall({
+        deliveryNumber: 3,
+        displayOver: '0.2',
+        extraType: 'no_ball',
+        isLegalDelivery: false,
+        batterRuns: 4,
+        extras: { ...emptyExtras(), noBalls: 1, total: 1 },
+        totalRuns: 5,
+      }),
+      // Bye 2 (legal, NOT charged to bowler)
+      makeBall({
+        deliveryNumber: 4,
+        displayOver: '0.2',
+        extraType: 'bye',
+        isLegalDelivery: true,
+        extras: { ...emptyExtras(), byes: 2, total: 2 },
+        totalRuns: 2,
+      }),
+      // Leg-bye 1 (legal, NOT charged to bowler)
+      makeBall({
+        deliveryNumber: 5,
+        displayOver: '0.3',
+        extraType: 'leg_bye',
+        isLegalDelivery: true,
+        extras: { ...emptyExtras(), legByes: 1, total: 1 },
+        totalRuns: 1,
+      }),
+      // Run-out (legal, does NOT credit bowler wicket)
+      makeBall({
+        deliveryNumber: 6,
+        displayOver: '0.4',
+        isLegalDelivery: true,
+        isWicket: true,
+        dismissalType: 'run_out',
+        dismissedPlayerId: 'p1',
+        dismissedPlayerName: 'Batter One',
+        fielderName: 'Fielder X',
+      }),
+    ];
+
+    const sc = computeInningsScorecard(1, balls, teamA, teamB);
+    expect(sc.runs).toBe(9);
+    expect(sc.wickets).toBe(1);
+    expect(sc.legalBalls).toBe(4);
+    expect(sc.overs).toBe('0.4');
+    expect(sc.extras.wides).toBe(1);
+    expect(sc.extras.noBalls).toBe(1);
+    expect(sc.extras.byes).toBe(2);
+    expect(sc.extras.legByes).toBe(1);
+    expect(sc.extras.total).toBe(5);
+
+    const bowler = sc.bowlers[0];
+    expect(bowler.wickets).toBe(0); // run-out not credited to bowler
+    expect(bowler.runsConceded).toBe(6); // 1 wide + 1 nb + 4 bat; excludes 2 byes + 1 leg bye
+    expect(bowler.legalBalls).toBe(4);
+
+    const batter = sc.batters.find((b) => b.playerId === 'p1')!;
+    expect(batter.runs).toBe(4);
+    expect(batter.ballsFaced).toBe(5); // excludes the wide!
+    expect(batter.isOut).toBe(true);
+    expect(batter.dismissalText).toBe('run out (Fielder X)');
+  });
+
+  it('correctly restricts bowler-credited wickets on no-ball and wide', () => {
+    expect(isBowlerWicket('caught', 'none')).toBe(true);
+    expect(isBowlerWicket('run_out', 'none')).toBe(false);
+    expect(isBowlerWicket('bowled', 'no_ball')).toBe(false);
+    expect(isBowlerWicket('stumped', 'wide')).toBe(true);
+    expect(isBowlerWicket('caught', 'wide')).toBe(false);
+  });
+});
+
+describe('Provider Normalizer, AI Guards & Demo Script', () => {
+  it('converts provider float overs safely', () => {
+    expect(providerOversToLegalBalls(14.3)).toBe(87);
+    expect(providerOversToLegalBalls(0)).toBe(0);
+  });
+
+  it('normalizes CricketData match as snapshot_only (never fabricates ball-by-ball)', () => {
+    const m = normalizeCricApiMatch({
+      id: 'abc-123',
+      name: 'Sample XI vs Test XI, Friendly T20',
+      matchType: 't20',
+      status: 'Sample XI need 20 runs',
+      venue: 'Test Ground',
+      matchStarted: true,
+      matchEnded: false,
+      teams: ['Sample XI', 'Test XI'],
+      score: [{ r: 120, w: 4, o: 14.3, inning: 'Sample XI Inning 1' }],
+    });
+    expect(m).not.toBeNull();
+    expect(m!.dataGranularity).toBe('snapshot_only');
+    expect(m!.currentScore?.legalBalls).toBe(87);
+    expect(m!.status).toBe('live');
+  });
+
+  it('rejects hallucinated numbers in AI responses', () => {
+    expect(validateNumbersAgainstFacts('Top scorer has 54 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(true);
+    expect(validateNumbersAgainstFacts('Top scorer has 99 runs off 32 balls.', '{"runs":54,"balls":32}')).toBe(false);
+  });
+
+  it('blocks abusive chat locally while permitting normal cheering', () => {
+    expect(checkLocalAbuseFilter('What a massive six!').blocked).toBe(false);
+    expect(checkLocalAbuseFilter('you are a motherfucker').blocked).toBe(true);
+    expect(checkLocalAbuseFilter('join free bet whatsapp tips').blocked).toBe(true);
+  });
+
+  it('generates a rich deterministic 2-innings demo script with extras and wickets', () => {
+    expect(DEMO_SCRIPT.innings1.length).toBeGreaterThan(80);
+    expect(DEMO_SCRIPT.innings2.length).toBeGreaterThan(40);
+    expect(DEMO_SCRIPT.target).toBeGreaterThan(50);
+    expect(DEMO_SCRIPT.innings1.some((b) => b.extraType === 'wide')).toBe(true);
+    expect(DEMO_SCRIPT.innings1.some((b) => b.extraType === 'no_ball')).toBe(true);
+    expect(DEMO_SCRIPT.innings1.some((b) => b.isWicket)).toBe(true);
+  });
+});
