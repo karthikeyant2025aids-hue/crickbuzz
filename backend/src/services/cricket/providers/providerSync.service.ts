@@ -124,8 +124,25 @@ export async function syncRealMatches(
     state.requestsUsedToday += 1;
     await state.save();
 
-    const matches = await provider.fetchCurrentMatches();
-    const syncedCount = await upsertProviderMatches(matches);
+    const currentMatches = await provider.fetchCurrentMatches();
+    let fixtureMatches: NormalizedProviderMatch[] = [];
+    // Fetch upcoming fixtures within budget (skip if budget almost exhausted)
+    if (state.requestsUsedToday < state.requestBudget) {
+      try {
+        state.requestsUsedToday += 1;
+        await state.save();
+        const rawFixtures = await provider.fetchFixtures();
+        // Keep real scheduled/upcoming fixtures cleanly
+        fixtureMatches = rawFixtures.filter((m) => m.status === 'upcoming');
+      } catch {
+        // Non-fatal: currentMatches already succeeded
+      }
+    }
+    const mergedMap = new Map<string, NormalizedProviderMatch>();
+    for (const m of [...fixtureMatches, ...currentMatches]) {
+      mergedMap.set(m.providerMatchId, m);
+    }
+    const syncedCount = await upsertProviderMatches(Array.from(mergedMap.values()));
 
     state.lastSuccessfulSync = new Date();
     state.consecutiveFailures = 0;

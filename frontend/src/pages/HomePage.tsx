@@ -16,7 +16,7 @@ export const HomePage: React.FC = () => {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['matches', 'home'],
-    queryFn: () => matchService.list({ limit: 12 }),
+    queryFn: () => matchService.list({ limit: 35 }),
     refetchInterval: 10_000,
   });
 
@@ -43,10 +43,12 @@ export const HomePage: React.FC = () => {
   });
 
   const matches = data?.matches || [];
-  const featured = matches.find((m) => m.id === 'demo') || matches.find((m) => m.status === 'live') || matches[0];
-  const liveMatches = matches.filter((m) => m.status === 'live');
-  const upcomingMatches = matches.filter((m) => m.status === 'upcoming');
-  const completedMatches = matches.filter((m) => m.status === 'completed');
+  const demoMatch = matches.find((m) => m.id === 'demo') || null;
+  const realMatches = matches.filter((m) => m.sourceType === 'real');
+  const realLiveMatches = realMatches.filter((m) => m.status === 'live');
+  const upcomingMatches = realMatches.filter((m) => m.status === 'upcoming');
+  const completedMatches = realMatches.filter((m) => m.status === 'completed');
+  const featured = realLiveMatches[0] || upcomingMatches[0] || completedMatches[0] || demoMatch;
 
   return (
     <div className="space-y-6">
@@ -139,14 +141,14 @@ export const HomePage: React.FC = () => {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          {/* Live Matches */}
+          {/* Real Live Matches (Primary Section) */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#10243A]">
-                <LiveDot /> Live Matches
+                <LiveDot /> Real Live Cricket
               </h2>
-              <Link to="/matches" className="text-xs font-bold text-[#087F5B] hover:underline">
-                View all
+              <Link to="/matches?source=real" className="text-xs font-bold text-[#087F5B] hover:underline">
+                View all real matches
               </Link>
             </div>
 
@@ -160,18 +162,22 @@ export const HomePage: React.FC = () => {
                 title="Unable to load matches"
                 description="Check that the Krikbuzz Live backend and MongoDB are running."
               />
-            ) : liveMatches.length === 0 ? (
-              <EmptyState
-                title="No live matches right now"
-                description="Check upcoming fixtures or configure your cricket provider key."
-              />
+            ) : realLiveMatches.length === 0 ? (
+              <Card className="bg-[#F8FAFC] border-dashed border-[#CBD5E1]">
+                <p className="text-sm font-bold text-[#10243A]">
+                  No real match is currently live on CricketData.org
+                </p>
+                <p className="mt-1 text-xs text-[#64748B]">
+                  Real upcoming fixtures and recent completed results appear below. We never substitute simulated data as a real match.
+                </p>
+              </Card>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
-                {liveMatches.map((m) => (
+                {realLiveMatches.map((m) => (
                   <MatchCard
                     key={m.id}
                     match={m}
-                    featured={m.id === 'demo'}
+                    featured
                     isFavourite={m.teams.some((t) => user?.favouriteTeams.includes(t.id))}
                     onToggleFavourite={(tid) => favMut.mutate(tid)}
                   />
@@ -180,25 +186,45 @@ export const HomePage: React.FC = () => {
             )}
           </section>
 
-          {/* Upcoming & Completed */}
+          {/* Upcoming Real Fixtures */}
           {upcomingMatches.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-lg font-extrabold text-[#10243A]">Upcoming Fixtures</h2>
+              <h2 className="text-lg font-extrabold text-[#10243A]">Upcoming Real Fixtures</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                {upcomingMatches.slice(0, 4).map((m) => (
+                {upcomingMatches.slice(0, 6).map((m) => (
                   <MatchCard key={m.id} match={m} />
                 ))}
               </div>
             </section>
           )}
 
+          {/* Recently Completed Real Matches */}
           {completedMatches.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-lg font-extrabold text-[#10243A]">Recently Completed</h2>
+              <h2 className="text-lg font-extrabold text-[#10243A]">Recent Real Results</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                {completedMatches.slice(0, 4).map((m) => (
+                {completedMatches.slice(0, 6).map((m) => (
                   <MatchCard key={m.id} match={m} />
                 ))}
+              </div>
+            </section>
+          )}
+
+          {/* Separate Always-Live Demo Simulator Section */}
+          {demoMatch && (
+            <section className="space-y-3 border-t border-[#E2E8F0] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#10243A]">
+                  <Radio className="h-4 w-4 text-sky-600" /> Always-Live Demo Simulator
+                </h2>
+                <Badge tone="demo">Simulated • Not a Real Match</Badge>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MatchCard
+                  match={demoMatch}
+                  isFavourite={demoMatch.teams.some((t) => user?.favouriteTeams.includes(t.id))}
+                  onToggleFavourite={(tid) => favMut.mutate(tid)}
+                />
               </div>
             </section>
           )}

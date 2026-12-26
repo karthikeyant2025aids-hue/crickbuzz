@@ -4,6 +4,8 @@ import { Match } from '../../models/Match.js';
 import { Player } from '../../models/Player.js';
 import { AppError } from '../../utils/errors.js';
 import { toBallDTO } from '../../utils/mappers.js';
+import { cricketProvider } from './providers/cricketData.provider.js';
+import { normalizeCricApiScorecard } from './providers/providerNormalizer.js';
 import { computeAnalytics, computeFullScorecard } from './scoreEngine.service.js';
 
 interface CacheEntry<T> {
@@ -27,9 +29,34 @@ export async function getMatchScorecard(matchId: string): Promise<ScorecardDTO> 
     throw new AppError(404, 'MATCH_NOT_FOUND', `Match '${matchId}' not found`);
   }
 
-  // If snapshot-only real match, return stored snapshot scorecard truthfully
+  // If snapshot-only real match, return stored real scorecard (or fetch once from provider within budget)
   if (match.dataGranularity === 'snapshot_only') {
-    const raw = (match.rawSnapshotScorecard as Partial<ScorecardDTO>) || null;
+    let raw = (match.rawSnapshotScorecard as Partial<ScorecardDTO>) || null;
+    if (
+      (!raw || !Array.isArray(raw.innings) || raw.innings.length === 0) &&
+      match.providerMatchId &&
+      match.status !== 'upcoming' &&
+      cricketProvider.isConfigured()
+    ) {
+      try {
+        const providerRaw = await cricketProvider.fetchScorecard(match.providerMatchId);
+        const normalized = normalizeCricApiScorecard(providerRaw, {
+          matchId: match.matchId,
+          currentCycle: match.currentCycle,
+          lastSeq: match.lastSeq,
+          teams: match.teams,
+          inningsScores: match.inningsScores || [],
+          resultText: match.resultText ?? null,
+        });
+        if (normalized) {
+          raw = normalized;
+          match.rawSnapshotScorecard = normalized;
+          await match.save().catch(() => undefined);
+        }
+      } catch {
+        // Provider unavailable or quota exhausted — return empty snapshot truthfully
+      }
+    }
     return {
       matchId: match.matchId,
       cycle: match.currentCycle,

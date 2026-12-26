@@ -49,12 +49,14 @@ export async function listMatches(req: Request, res: Response, next: NextFunctio
       .skip((page - 1) * limit)
       .limit(limit);
 
-    // Ensure 'demo' always floats near the top when live
+    // Prioritize real live matches first; keep demo match clearly separate and accessible
     const matches = docs.map(toMatchDTO).sort((a, b) => {
+      if (a.sourceType === 'real' && a.status === 'live' && !(b.sourceType === 'real' && b.status === 'live')) return -1;
+      if (b.sourceType === 'real' && b.status === 'live' && !(a.sourceType === 'real' && a.status === 'live')) return 1;
       if (a.status === 'live' && b.status !== 'live') return -1;
       if (b.status === 'live' && a.status !== 'live') return 1;
-      if (a.id === DEMO_MATCH_ID && b.id !== DEMO_MATCH_ID) return -1;
-      if (b.id === DEMO_MATCH_ID && a.id !== DEMO_MATCH_ID) return 1;
+      if (a.status === 'upcoming' && b.status === 'completed') return -1;
+      if (b.status === 'upcoming' && a.status === 'completed') return 1;
       return 0;
     });
 

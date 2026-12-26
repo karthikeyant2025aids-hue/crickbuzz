@@ -15,6 +15,7 @@ import {
 } from '../../src/services/cricket/scoreEngine.service.js';
 import {
   normalizeCricApiMatch,
+  normalizeCricApiScorecard,
   providerOversToLegalBalls,
 } from '../../src/services/cricket/providers/providerNormalizer.js';
 import {
@@ -212,6 +213,43 @@ describe('Provider Normalizer, AI Guards & Demo Script', () => {
     });
     expect(m!.inningsScores[0].battingTeamShort).toBe('UZB');
     expect(m!.inningsScores[1].battingTeamShort).toBe('THAI');
+  });
+
+  it('normalizes real CricketData /match_scorecard into ScorecardDTO with topScorer & highestWicketTaker', () => {
+    const sc = normalizeCricApiScorecard(
+      {
+        scorecard: [
+          {
+            inning: 'uzbekistan Inning 1',
+            batting: [
+              { batsman: { id: 'p1', name: 'Ali Mumtaz' }, r: 47, b: 51, '4s': 7, '6s': 1, sr: 92.16, 'dismissal-text': 'lbw b Sarawut Maliwan' },
+            ],
+            bowling: [
+              { bowler: { id: 'b1', name: 'Sarawut Maliwan' }, o: 4, m: 0, r: 22, w: 2, wd: 1, nb: 0, eco: 5.5 },
+            ],
+            extras: { r: 6, w: 4, nb: 2 },
+            totals: { R: 130, W: 3, O: 20, RR: 6.5 },
+          },
+        ],
+      },
+      {
+        matchId: 'real-th-uzb',
+        currentCycle: 1,
+        lastSeq: 1,
+        teams: [
+          { id: 'real-thai', name: 'Thailand', shortName: 'THAI' },
+          { id: 'real-uzb', name: 'Uzbekistan', shortName: 'UZB' },
+        ],
+        inningsScores: [],
+        resultText: 'Thailand won by 5 wkts',
+      }
+    );
+    expect(sc).not.toBeNull();
+    expect(sc!.innings[0].battingTeam.shortName).toBe('UZB');
+    expect(sc!.topScorer?.name).toBe('Ali Mumtaz');
+    expect(sc!.topScorer?.runs).toBe(47);
+    expect(sc!.highestWicketTaker?.name).toBe('Sarawut Maliwan');
+    expect(sc!.highestWicketTaker?.wickets).toBe(2);
   });
 
   it('rejects hallucinated numbers in AI responses', () => {

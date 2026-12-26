@@ -19,11 +19,14 @@ export const MatchesPage: React.FC = () => {
         format: format || undefined,
         source: source || undefined,
         search: search || undefined,
+        limit: 40,
       }),
     refetchInterval: 15_000,
   });
 
   const matches = data?.matches || [];
+  const realMatches = matches.filter((m) => m.sourceType === 'real');
+  const demoMatches = matches.filter((m) => m.sourceType === 'demo');
 
   return (
     <div className="space-y-5">
@@ -104,10 +107,31 @@ export const MatchesPage: React.FC = () => {
           description="Try clearing your search or filters to see available matches."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {matches.map((m) => (
-            <MatchCard key={m.id} match={m} featured={m.id === 'demo'} />
-          ))}
+        <div className="space-y-6">
+          {realMatches.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-base font-extrabold text-[#10243A]">
+                Real Cricket Matches ({realMatches.length})
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {realMatches.map((m) => (
+                  <MatchCard key={m.id} match={m} featured={m.status === 'live'} />
+                ))}
+              </div>
+            </section>
+          )}
+          {demoMatches.length > 0 && (
+            <section className="space-y-3 border-t border-[#E2E8F0] pt-5">
+              <h2 className="text-base font-extrabold text-[#10243A]">
+                Always-Live Demo Simulator (Simulated)
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {demoMatches.map((m) => (
+                  <MatchCard key={m.id} match={m} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
