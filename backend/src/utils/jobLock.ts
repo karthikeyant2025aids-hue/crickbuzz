@@ -26,7 +26,7 @@ export async function acquireOrRenewLock(
         $set: { owner, expiresAt },
         $inc: { fencingToken: 1 },
       },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     );
     return doc ? doc.fencingToken : null;
   } catch (err: unknown) {

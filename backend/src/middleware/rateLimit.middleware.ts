@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { getRedisClients } from '../config/redis.js';
 import { formatErrorResponse } from '../utils/errors.js';
 
 export const generalLimiter = rateLimit({
@@ -33,6 +34,38 @@ export function checkChatRateLimit(userId: string): { allowed: boolean; retryAft
   existing.push(now);
   userChatBuckets.set(userId, existing);
   return { allowed: true, retryAfterMs: 0 };
+}
+
+/**
+ * Shared Redis sliding-window chat limiter (5 msgs / 10s per user across instances).
+ * Falls back cleanly to in-memory limiter when Redis is not configured or unavailable.
+ */
+export async function checkChatRateLimitShared(
+  userId: string
+): Promise<{ allowed: boolean; retryAfterMs: number }> {
+  const { kvClient } = getRedisClients();
+  if (!kvClient || kvClient.status !== 'ready') {
+    return checkChatRateLimit(userId);
+  }
+  try {
+    const key = `krikbuzz:rl:chat:${userId}`;
+    const now = Date.now();
+    const windowMs = 10_000;
+    const maxMsgs = 5;
+    const member = `${now}-${Math.random().toString(36).slice(2, 8)}`;
+    await kvClient.zremrangebyscore(key, 0, now - windowMs);
+    const count = await kvClient.zcard(key);
+    if (count >= maxMsgs) {
+      const oldest = await kvClient.zrange(key, 0, 0, 'WITHSCORES');
+      const oldestTs = oldest.length >= 2 ? Number(oldest[1]) : now;
+      return { allowed: false, retryAfterMs: Math.max(250, windowMs - (now - oldestTs)) };
+    }
+    await kvClient.zadd(key, now, member);
+    await kvClient.pexpire(key, windowMs + 1000);
+    return { allowed: true, retryAfterMs: 0 };
+  } catch {
+    return checkChatRateLimit(userId);
+  }
 }
 
 export function resetChatRateLimit(userId?: string): void {

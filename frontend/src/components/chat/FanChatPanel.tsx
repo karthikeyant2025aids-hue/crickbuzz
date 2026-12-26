@@ -32,6 +32,10 @@ export const FanChatPanel: React.FC<FanChatPanelProps> = ({
   const { user } = useAuth();
   const toast = useToast();
   const [text, setText] = useState('');
+  const [feedback, setFeedback] = useState<{
+    kind: 'rejected' | 'rate_limited' | 'unavailable' | 'error';
+    message: string;
+  } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,8 +50,24 @@ export const FanChatPanel: React.FC<FanChatPanelProps> = ({
 
   const sendMut = useMutation({
     mutationFn: (msg: string) => chatService.send(matchId, msg),
-    onSuccess: () => setText(''),
-    onError: (err) => toast.push(extractApiError(err, 'Message blocked or failed'), 'error'),
+    onSuccess: () => {
+      setText('');
+      setFeedback(null);
+    },
+    onError: (err) => {
+      const msg = extractApiError(err, 'Message blocked or failed');
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 422) {
+        setFeedback({ kind: 'rejected', message: `Blocked by moderation: ${msg}` });
+      } else if (status === 429) {
+        setFeedback({ kind: 'rate_limited', message: `Slow down: ${msg}` });
+      } else if (status === 503) {
+        setFeedback({ kind: 'unavailable', message: `Moderation unavailable — please retry shortly.` });
+      } else {
+        setFeedback({ kind: 'error', message: msg });
+      }
+      toast.push(msg, 'error');
+    },
   });
 
   const reactMut = useMutation({
@@ -152,7 +172,24 @@ export const FanChatPanel: React.FC<FanChatPanelProps> = ({
         </div>
       )}
 
-      <div className="border-t border-[#E2E8F0] p-3">
+      <div className="border-t border-[#E2E8F0] p-3 space-y-2">
+        {sendMut.isPending && (
+          <div role="status" className="rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-medium text-[#64748B]">
+            Sending and checking moderation...
+          </div>
+        )}
+        {feedback && !sendMut.isPending && (
+          <div
+            role="alert"
+            className={`rounded-lg border px-3 py-1.5 text-[11px] font-semibold ${
+              feedback.kind === 'rejected'
+                ? 'border-red-200 bg-red-50 text-[#E53935]'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}
+          >
+            {feedback.message}
+          </div>
+        )}
         {user ? (
           <form onSubmit={handleSubmit} className="flex items-center gap-2">
             <input

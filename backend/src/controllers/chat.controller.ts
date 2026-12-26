@@ -5,7 +5,7 @@ import { Reaction } from '../models/Reaction.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
 import { toChatDTO } from '../utils/mappers.js';
-import { checkChatRateLimit, checkReactionRateLimit } from '../middleware/rateLimit.middleware.js';
+import { checkChatRateLimitShared, checkReactionRateLimit } from '../middleware/rateLimit.middleware.js';
 import { moderateChatMessage } from '../services/ai/moderation.service.js';
 import { broadcastToMatch } from '../services/websocket/broadcaster.js';
 
@@ -72,7 +72,7 @@ export async function postMatchChat(req: Request, res: Response, next: NextFunct
       );
     }
 
-    const rl = checkChatRateLimit(userId);
+    const rl = await checkChatRateLimitShared(userId);
     if (!rl.allowed) {
       res.setHeader('Retry-After', String(Math.ceil(rl.retryAfterMs / 1000)));
       throw new AppError(
@@ -159,7 +159,7 @@ export async function postReaction(req: Request, res: Response, next: NextFuncti
     await Reaction.findOneAndUpdate(
       { userId, matchId, eventId },
       { $set: { reactionType } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const agg = await Reaction.aggregate([

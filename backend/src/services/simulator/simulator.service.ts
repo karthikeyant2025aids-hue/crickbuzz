@@ -122,14 +122,8 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
 
   const state = match.simulatorState;
 
-  // Handle innings break countdown (3 ticks = ~9s)
+  // Transition immediately on innings_break / match_end so the 3-second delivery feed NEVER pauses!
   if (state.phase === 'innings_break') {
-    if (state.inningsBreakTicksRemaining > 1) {
-      state.inningsBreakTicksRemaining -= 1;
-      state.lastTickAt = new Date();
-      await match.save();
-      return null;
-    }
     state.phase = 'innings2';
     state.scriptIndex = 0;
     state.inningsBreakTicksRemaining = 0;
@@ -138,27 +132,16 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
     match.predictionAvailability = {
       enabled: true,
       targetInnings: 2,
-      targetOver: 1,
+      targetOver: 0,
     };
-    await match.save();
     broadcastToMatch(DEMO_MATCH_ID, {
       type: 'match_status',
       eventId: `ms-${match.currentCycle}-i2-start`,
       matchId: DEMO_MATCH_ID,
       data: { status: 'live', cycle: match.currentCycle, simulatorRunning: true, phase: 'innings2' },
     });
-    return null;
-  }
-
-  // Handle match end countdown (4 ticks = ~12s) before starting next cycle
-  if (state.phase === 'match_end') {
-    if (state.matchEndTicksRemaining > 1) {
-      state.matchEndTicksRemaining -= 1;
-      state.lastTickAt = new Date();
-      await match.save();
-      return null;
-    }
-    // Start a brand-new cycle — NEVER reset lastSeq!
+  } else if (state.phase === 'match_end') {
+    // Start a brand-new cycle immediately — NEVER reset lastSeq!
     match.currentCycle += 1;
     match.currentInnings = 1;
     match.target = null;
@@ -184,14 +167,13 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
     match.predictionAvailability = {
       enabled: true,
       targetInnings: 1,
-      targetOver: 1,
+      targetOver: 0,
     };
     state.phase = 'innings1';
     state.scriptIndex = 0;
     state.matchEndTicksRemaining = 0;
     state.nextCycleAt = null;
     state.lastTickAt = new Date();
-    await match.save();
     invalidateMatchCaches(DEMO_MATCH_ID);
 
     broadcastToMatch(DEMO_MATCH_ID, {
@@ -205,7 +187,6 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
         phase: 'innings1',
       },
     });
-    return null;
   }
 
   const scriptArr = state.phase === 'innings1' ? DEMO_SCRIPT.innings1 : DEMO_SCRIPT.innings2;

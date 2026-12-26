@@ -25,7 +25,7 @@ export async function markNotificationRead(req: Request, res: Response, next: Ne
     const doc = await Notification.findOneAndUpdate(
       { _id: String(req.params.id), userId: req.user!.id },
       { $set: { readAt: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!doc) {
       throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found');

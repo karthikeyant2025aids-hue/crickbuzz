@@ -146,7 +146,7 @@ export async function scorePredictionsForOver(
           scoredAt: now,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) continue;
     scoredCount += 1;

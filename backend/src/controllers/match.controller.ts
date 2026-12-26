@@ -101,8 +101,8 @@ export async function getMatchBalls(req: Request, res: Response, next: NextFunct
     }
     const sinceRaw = Number.parseInt(String(req.query.since ?? '0'), 10);
     const since = Number.isFinite(sinceRaw) && sinceRaw >= 0 ? sinceRaw : 0;
-    const limitRaw = Number.parseInt(String(req.query.limit ?? '500'), 10);
-    const limit = Math.min(1000, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 500));
+    const limitRaw = Number.parseInt(String(req.query.limit ?? '1000'), 10);
+    const limit = Math.min(2000, Math.max(1, Number.isFinite(limitRaw) ? limitRaw : 1000));
 
     const docs = await Ball.find({ matchId, seq: { $gt: since } })
       .sort({ seq: 1 })

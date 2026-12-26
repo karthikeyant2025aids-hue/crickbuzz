@@ -117,7 +117,7 @@ export async function addFavouriteTeam(req: Request, res: Response, next: NextFu
     const user = await User.findByIdAndUpdate(
       req.user!.id,
       { $addToSet: { favouriteTeams: teamId } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     res.status(200).json({ favouriteTeams: user.favouriteTeams });
@@ -132,7 +132,7 @@ export async function removeFavouriteTeam(req: Request, res: Response, next: Nex
     const user = await User.findByIdAndUpdate(
       req.user!.id,
       { $pull: { favouriteTeams: teamId } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     res.status(200).json({ favouriteTeams: user.favouriteTeams });

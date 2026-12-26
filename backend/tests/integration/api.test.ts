@@ -293,5 +293,100 @@ describe('Full-Stack Integration (Auth, Simulator, WS Replay, Predictions, Chat,
     const ballCount = await Ball.countDocuments({ matchId: 'demo' });
     const commCount = await Commentary.countDocuments({ matchId: 'demo' });
     expect(commCount).toBe(ballCount);
+
+    // 12. Verify unauthenticated requests are rejected with 401
+    expect((await request(baseUrl).post('/api/matches/demo/predictions').send({ innings: 1, over: 5, bucket: '6-10' })).status).toBe(401);
+    expect((await request(baseUrl).post('/api/matches/demo/chat').send({ text: 'hi' })).status).toBe(401);
+    expect((await request(baseUrl).post('/api/matches/demo/simulate').send({ action: 'pause' })).status).toBe(401);
+
+    // 13. Verify concurrent duplicate predictions allow EXACTLY ONE 201 and one 409
+    const [conc1, conc2] = await Promise.all([
+      request(baseUrl)
+        .post('/api/matches/demo/predictions')
+        .set('Authorization', `Bearer ${fanToken}`)
+        .send({ innings: 1, over: 8, bucket: '6-10' }),
+      request(baseUrl)
+        .post('/api/matches/demo/predictions')
+        .set('Authorization', `Bearer ${fanToken}`)
+        .send({ innings: 1, over: 8, bucket: '11+' }),
+    ]);
+    const statuses = [conc1.status, conc2.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    // 14. Verify illegal first delivery (wide) in an over locks predictions
+    const { lockPredictionsForOver } = await import('../../src/services/cricket/prediction.service.js');
+    await Ball.create({
+      matchId: 'demo',
+      cycle: 1,
+      seq: 9999,
+      innings: 1,
+      overNumber: 12,
+      deliveryNumber: 1,
+      displayOver: '12.1',
+      battingTeamId: 'team-emc',
+      bowlingTeamId: 'team-hbk',
+      batterId: 'emc-1',
+      batterName: 'Aarav Mehta',
+      nonStrikerId: 'emc-2',
+      nonStrikerName: 'Kabir Nair',
+      bowlerId: 'hbk-8',
+      bowlerName: 'Harsh Tiwari',
+      batterRuns: 0,
+      extras: { wides: 1, noBalls: 0, byes: 0, legByes: 0, penaltyRuns: 0, total: 1 },
+      totalRuns: 1,
+      extraType: 'wide',
+      isLegalDelivery: false,
+      isWicket: false,
+      scoreAfter: { runs: 100, wickets: 2, legalBalls: 72, overs: '12.0' },
+      timestamp: new Date(),
+    });
+    await lockPredictionsForOver('demo', 1, 1, 12);
+    const lateAfterWide = await request(baseUrl)
+      .post('/api/matches/demo/predictions')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ innings: 1, over: 12, bucket: '0-5' });
+    expect(lateAfterWide.status).toBe(409);
+
+    // 15. Verify real-time chat delivery to a SECOND connected WebSocket client
+    resetChatRateLimit();
+    const receivedChat: string[] = [];
+    const wsChatListener = new WebSocket(`${wsUrl}?matchId=demo`);
+    await new Promise<void>((resolve) => wsChatListener.on('open', () => resolve()));
+    wsChatListener.on('message', (raw) => {
+      const evt = JSON.parse(raw.toString());
+      if (evt.type === 'chat') receivedChat.push(evt.data.text);
+    });
+    const chat2 = await request(baseUrl)
+      .post('/api/matches/demo/chat')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ text: 'Second client live check!' });
+    expect(chat2.status).toBe(201);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(receivedChat).toContain('Second client live check!');
+    wsChatListener.close();
+    await Ball.deleteOne({ matchId: 'demo', seq: 9999 });
+
+    // 16. Verify simulator emits continuous deliveries with ZERO pause ticks across innings_break & match_end -> cycle 2
+    const { Match: MatchModel } = await import('../../src/models/Match.js');
+    const mBefore = await MatchModel.findOne({ matchId: 'demo' });
+    const prevSeq = mBefore!.lastSeq;
+    mBefore!.simulatorState!.phase = 'innings_break';
+    mBefore!.simulatorState!.inningsBreakTicksRemaining = 1;
+    await mBefore!.save();
+    const i2Ball1 = await runSimulatorTick();
+    expect(i2Ball1).not.toBeNull();
+    expect(i2Ball1!.innings).toBe(2);
+    expect(i2Ball1!.seq).toBeGreaterThan(prevSeq);
+
+    const mEnd = await MatchModel.findOne({ matchId: 'demo' });
+    const preCycleSeq = mEnd!.lastSeq;
+    mEnd!.simulatorState!.phase = 'match_end';
+    mEnd!.simulatorState!.matchEndTicksRemaining = 1;
+    await mEnd!.save();
+    const c2Ball1 = await runSimulatorTick();
+    expect(c2Ball1).not.toBeNull();
+    expect(c2Ball1!.cycle).toBe(2);
+    expect(c2Ball1!.innings).toBe(1);
+    expect(c2Ball1!.seq).toBeGreaterThan(preCycleSeq); // monotonic seq NEVER resets!
   });
 });

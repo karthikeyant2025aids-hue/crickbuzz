@@ -137,7 +137,7 @@ export async function recordAndBroadcastCommentary(ball: BallDTO): Promise<void>
         language: 'en',
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   await Ball.updateOne(
@@ -217,7 +217,7 @@ async function upgradeCommentaryWithAI(job: CommentaryJob): Promise<void> {
   const updated = await Commentary.findOneAndUpdate(
     { matchId: ball.matchId, ballSeq: ball.seq },
     { $set: { text: oneLine, generationType: 'ai' } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) return;
 
