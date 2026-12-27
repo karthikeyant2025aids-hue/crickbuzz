@@ -17,8 +17,9 @@ It combines:
 ## Tech Stack
 
 - **Frontend**: React 18, Vite 6, TypeScript, Tailwind CSS v4, React Router, TanStack Query, React Hook Form, Zod, Axios, Lucide React, Recharts, Native WebSocket client, Vite PWA Plugin.
-- **Backend**: Node.js (>= 20), Express 4, TypeScript, MongoDB Atlas (Mongoose 8), `ws` WebSockets, Zod, JWT, `bcryptjs`, Helmet, CORS, Express Rate Limit, optional Redis (`ioredis`) multi-instance adapter.
-- **AI**: Gemini API (`gemini-2.0-flash`) / optional Groq provider (`llama-3.1-8b-instant`) with strict daily quota tracking and deterministic fallbacks.
+- **Backend**: Node.js (>= 20), Express 4, TypeScript, MongoDB Atlas (Mongoose 9), `ws` WebSockets, Zod 4, JWT, `bcryptjs`, Helmet, CORS, Express Rate Limit, optional Redis (`ioredis`) multi-instance adapter.
+- **AI**: Gemini API (`gemini-3.5-flash-lite`) / optional Groq provider (`llama-3.1-8b-instant`) with strict daily quota tracking and deterministic fallbacks.
+- **Official Video Links**: `MatchVideo` schema and `GET /api/matches/:id/videos` (returns verified official broadcaster options or empty `[]` — displays `Official video unavailable` when CricketData.org has no video rights; never scrapes streams).
 - **Testing**: Vitest, Supertest, `mongodb-memory-server`, WebSocket integration tests, custom 50-client WS load-test harness.
 
 ---
@@ -115,7 +116,7 @@ npm run loadtest     # Run 50-client WebSocket fan-out test (requires running ba
 | ID | Requirement | Code Evidence | Verification |
 | --- | --- | --- | --- |
 | **M1** | Always-live `demo` match (3s), zero-pause transitions, monotonic `seq`, `cycle` separation, admin-only simulate | `backend/src/services/simulator/simulator.service.ts`, `match.controller.ts` | Tested: unit + integration (`innings_break` & `match_end` continuous tick) |
-| **M2** | Deterministic score engine (overs, wides/no-balls, byes/leg-byes, run-outs, run rates) | `backend/src/services/cricket/scoreEngine.service.ts`, `shared/src/cricket.ts` | Tested: 13 unit tests |
+| **M2** | Deterministic score engine (overs, wides/no-balls, byes/leg-byes, run-outs, run rates) | `backend/src/services/cricket/scoreEngine.service.ts`, `shared/src/cricket.ts` | Tested: 15 unit tests |
 | **M3** | WebSocket `/ws?matchId=<id>&since=<seq>`, 50-client fan-out < 1s, gap-free reconnect replay | `backend/src/services/websocket/*`, `frontend/src/services/websocket.service.ts` | Tested: 50 clients, 15 disconnected & reconnected (`15/15` recovered, `0` gaps, `0` dupes, `P99=51ms` local) |
 | **M4** | Predictions (`0-5`, `6-10`, `11+`), server-state lock incl. wide/nb, 10/3/0, idempotent, live leaderboard | `backend/src/services/cricket/prediction.service.ts`, `leaderboard.service.ts` | Tested: concurrent duplicate (`201`+`409`), wide lock (`409`), idempotent scoring, snapshot-only block (`400`) |
 | **M5** | Auth-required Fan Chat, `5 msgs/10s` (`429`), abuse filter (`422`), fail-closed AI moderation (`503`), real-time 2-client delivery | `backend/src/controllers/chat.controller.ts`, `rateLimit.middleware.ts`, `FanChatPanel.tsx` | Tested: `201`/`422`/`429` + 2nd WS client delivery + inline pending/rejected/rate-limited/retry UI |

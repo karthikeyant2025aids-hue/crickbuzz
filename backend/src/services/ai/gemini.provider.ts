@@ -30,7 +30,7 @@ export class GeminiAIProvider implements AIProvider {
           contents: [{ role: 'user', parts: [{ text: req.userPrompt }] }],
           generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: req.maxTokens ?? 220,
+            maxOutputTokens: req.maxTokens ?? 512,
           },
         }),
       });
@@ -40,10 +40,14 @@ export class GeminiAIProvider implements AIProvider {
       }
 
       const body = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
+        candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
         usageMetadata?: { totalTokenCount?: number };
       };
-      const text = body.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      const candidate = body.candidates?.[0];
+      if (candidate?.finishReason === 'MAX_TOKENS') {
+        throw new Error('Gemini response truncated (MAX_TOKENS)');
+      }
+      const text = candidate?.content?.parts?.[0]?.text?.trim() || '';
       if (!text) {
         throw new Error('Empty Gemini response');
       }

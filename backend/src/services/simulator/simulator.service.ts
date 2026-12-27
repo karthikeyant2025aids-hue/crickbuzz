@@ -189,6 +189,51 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
     });
   }
 
+  // Self-heal if a previous process crashed after persisting Ball(N) before updating match.lastSeq
+  const latestBall = await Ball.findOne({ matchId: DEMO_MATCH_ID })
+    .sort({ seq: -1 })
+    .lean<{
+      seq: number;
+      cycle: number;
+      innings: number;
+      battingTeamId: string;
+      scoreAfter: { runs: number; wickets: number; legalBalls: number; overs: string };
+      timestamp?: Date;
+    } | null>();
+
+  if (latestBall && latestBall.seq > (match.lastSeq || 0)) {
+    logger.warn('Self-healing demo match.lastSeq behind persisted Ball collection', {
+      matchLastSeq: match.lastSeq,
+      latestBallSeq: latestBall.seq,
+    });
+    match.lastSeq = latestBall.seq;
+    if (latestBall.cycle === match.currentCycle) {
+      const healTeam = DEMO_TEAMS.find((t) => t.id === latestBall.battingTeamId) || DEMO_TEAMS[0];
+      const healScore = {
+        innings: latestBall.innings,
+        battingTeamId: healTeam.id,
+        battingTeamShort: healTeam.shortName,
+        runs: latestBall.scoreAfter.runs,
+        wickets: latestBall.scoreAfter.wickets,
+        legalBalls: latestBall.scoreAfter.legalBalls,
+        overs: formatOvers(latestBall.scoreAfter.legalBalls),
+        runRate: calculateRunRate(latestBall.scoreAfter.runs, latestBall.scoreAfter.legalBalls),
+        isCompleted: false,
+      };
+      match.currentInnings = latestBall.innings;
+      match.currentScore = healScore;
+      const healIdx = match.inningsScores.findIndex(
+        (s: { innings: number }) => s.innings === latestBall.innings
+      );
+      if (healIdx >= 0) match.inningsScores[healIdx] = healScore;
+      else match.inningsScores.push(healScore);
+      match.markModified('inningsScores');
+      state.scriptIndex += 1;
+      state.lastTickAt = latestBall.timestamp || new Date();
+    }
+    await match.save();
+  }
+
   const scriptArr = state.phase === 'innings1' ? DEMO_SCRIPT.innings1 : DEMO_SCRIPT.innings2;
   const delivery = scriptArr[state.scriptIndex];
   if (!delivery) {
@@ -201,7 +246,7 @@ export async function runSimulatorTick(): Promise<BallDTO | null> {
   }
 
   // Monotonically increasing seq across ALL cycles
-  const nextSeq = match.lastSeq + 1;
+  const nextSeq = Math.max(match.lastSeq || 0, latestBall?.seq || 0) + 1;
   const now = new Date();
 
   const ballDoc = await Ball.create({
