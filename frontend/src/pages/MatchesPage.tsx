@@ -25,6 +25,8 @@ export const MatchesPage: React.FC = () => {
   });
 
   const matches = data?.matches || [];
+  const providerStale =
+    data?.provider?.status === 'quota_exhausted' || data?.provider?.status === 'degraded';
   const realMatches = matches.filter((m) => m.sourceType === 'real');
   const demoMatches = matches.filter((m) => m.sourceType === 'demo');
 
@@ -129,12 +131,19 @@ export const MatchesPage: React.FC = () => {
         <div className="space-y-6">
           {realMatches.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-[#F1F5FF]">
-                Real Cricket Matches ({realMatches.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold text-[#F1F5FF]">
+                  Real Cricket Matches ({realMatches.length})
+                </h2>
+                {providerStale && (
+                  <span className="text-xs font-semibold text-[#B6FF3B]">
+                    Daily API quota reached — showing cached snapshots
+                  </span>
+                )}
+              </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {realMatches.map((m) => (
-                  <MatchCard key={m.id} match={m} featured={m.status === 'live'} />
+                  <MatchCard key={m.id} match={m} featured={m.status === 'live'} isCached={providerStale} />
                 ))}
               </div>
             </section>

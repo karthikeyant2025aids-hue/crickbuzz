@@ -43,6 +43,8 @@ export const HomePage: React.FC = () => {
   });
 
   const matches = data?.matches || [];
+  const providerStale =
+    data?.provider?.status === 'quota_exhausted' || data?.provider?.status === 'degraded';
   const demoMatch = matches.find((m) => m.id === 'demo') || null;
   const realMatches = matches.filter((m) => m.sourceType === 'real');
   const realLiveMatches = realMatches.filter((m) => m.status === 'live');
@@ -164,6 +166,26 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
+      {data?.provider &&
+        data.provider.configured &&
+        (data.provider.status === 'quota_exhausted' || data.provider.status === 'degraded') && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#B6FF3B]/40 bg-[#B6FF3B]/10 px-4 py-3 text-xs text-[#F1F5FF]"
+          >
+            <span>
+              <strong className="text-[#B6FF3B]">Cached real-match scores:</strong>{' '}
+              {data.provider.status === 'quota_exhausted'
+                ? 'Daily cricket API quota is exhausted — displayed real scores are cached snapshots until the daily reset.'
+                : 'External cricket provider is temporarily delayed — displayed real scores are cached snapshots.'}{' '}
+              The Always-Live Demo Simulator continues updating every 3 seconds.
+            </span>
+            <Link to="/matches/demo" className="font-bold text-[#00E5FF] underline">
+              Open Live Demo
+            </Link>
+          </div>
+        )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           {/* Primary Section: Real Live Cricket */}
@@ -205,6 +227,7 @@ export const HomePage: React.FC = () => {
                     key={m.id}
                     match={m}
                     featured
+                    isCached={providerStale}
                     isFavourite={m.teams.some((t) => user?.favouriteTeams.includes(t.id))}
                     onToggleFavourite={(tid) => favMut.mutate(tid)}
                   />

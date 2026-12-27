@@ -9,6 +9,7 @@ interface MatchCardProps {
   isFavourite?: boolean;
   onToggleFavourite?: (teamId: string) => void;
   featured?: boolean;
+  isCached?: boolean;
 }
 
 export const MatchCard: React.FC<MatchCardProps> = ({
@@ -16,10 +17,12 @@ export const MatchCard: React.FC<MatchCardProps> = ({
   isFavourite,
   onToggleFavourite,
   featured = false,
+  isCached = false,
 }) => {
   const [team0, team1] = match.teams;
   const score0 = match.inningsScores.find((s) => s.battingTeamId === team0.id);
   const score1 = match.inningsScores.find((s) => s.battingTeamId === team1.id);
+  const showCached = match.sourceType === 'real' && (match.isDelayed || isCached);
 
   return (
     <article
@@ -33,9 +36,13 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {match.status === 'live' ? (
-              <Badge tone="live">
-                <LiveDot /> LIVE
-              </Badge>
+              showCached ? (
+                <Badge tone="amber">Cached Score</Badge>
+              ) : (
+                <Badge tone="live">
+                  <LiveDot /> LIVE
+                </Badge>
+              )
             ) : match.status === 'upcoming' ? (
               <Badge tone="brand">Upcoming</Badge>
             ) : (
@@ -142,7 +149,11 @@ export const MatchCard: React.FC<MatchCardProps> = ({
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#A8B5D1]/15 pt-3">
         <span className="inline-flex items-center gap-1 text-[11px] text-[#A8B5D1] truncate">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8B5CF6]" />
-          <span className="truncate">{match.venue}</span>
+          <span className="truncate">
+            {showCached && match.lastSyncedAt
+              ? `Cached • ${new Date(match.lastSyncedAt).toLocaleTimeString()}`
+              : match.venue}
+          </span>
         </span>
         <Link
           to={`/matches/${match.id}`}

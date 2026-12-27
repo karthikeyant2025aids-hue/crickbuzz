@@ -118,6 +118,7 @@ export async function syncRealMatches(
       state.status = 'quota_exhausted';
       state.lastError = 'Daily request budget reached';
       await state.save();
+      await Match.updateMany({ sourceType: 'real', status: 'live' }, { $set: { isDelayed: true } });
       return { ok: false, syncedMatches: 0, reason: 'Daily request budget reached' };
     }
 
