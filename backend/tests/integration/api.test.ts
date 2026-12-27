@@ -10,6 +10,7 @@ import { ensureDemoMatchSeeded, runSimulatorTick } from '../../src/services/simu
 import { User } from '../../src/models/User.js';
 import { resetChatRateLimit } from '../../src/middleware/rateLimit.middleware.js';
 import { Ball } from '../../src/models/Ball.js';
+import { Prediction } from '../../src/models/Prediction.js';
 
 let mongod: MongoMemoryServer | null = null;
 let server: http.Server;
@@ -39,6 +40,8 @@ beforeAll(async () => {
   wsUrl = `ws://127.0.0.1:${addr.port}/ws`;
 
   if (dbAvailable) {
+    // Ensure unique indexes (especially Prediction & Ball) are built before concurrent tests run
+    await Promise.all([User.init(), Ball.init(), Prediction.init()]);
     await ensureDemoMatchSeeded();
   }
 }, 60_000);

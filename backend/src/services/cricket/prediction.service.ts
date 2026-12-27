@@ -64,6 +64,22 @@ export async function submitPrediction(params: {
     throw new AppError(400, 'INNINGS_COMPLETED', 'Cannot predict for a completed innings');
   }
 
+  // Fast explicit duplicate guard (protects even before background index creation completes)
+  const existingPrediction = await Prediction.findOne({
+    userId,
+    matchId,
+    cycle: match.currentCycle,
+    innings,
+    over,
+  }).lean();
+  if (existingPrediction) {
+    throw new AppError(
+      409,
+      'DUPLICATE_PREDICTION',
+      `You already submitted a prediction for Innings ${innings}, Over ${over + 1}`
+    );
+  }
+
   try {
     const doc = await Prediction.create({
       userId,
