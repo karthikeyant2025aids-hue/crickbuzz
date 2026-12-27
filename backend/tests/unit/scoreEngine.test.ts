@@ -215,6 +215,31 @@ describe('Provider Normalizer, AI Guards & Demo Script', () => {
     expect(m!.inningsScores[1].battingTeamShort).toBe('THAI');
   });
 
+  it('handles reversed comma-separated 2nd inning labels and missing matchType on real Tests', () => {
+    const m = normalizeCricApiMatch({
+      id: 'sa-eng-2',
+      name: 'South Africa vs England, 2nd Test, England tour of South Africa, 2026-27',
+      // matchType intentionally omitted (observed live on CricketData.org)
+      status: 'Day 1: Stumps - England trail by 239 runs',
+      matchStarted: true,
+      matchEnded: false,
+      teams: ['South Africa', 'England'],
+      teamInfo: [
+        { name: 'England', shortname: 'ENG' },
+        { name: 'South Africa', shortname: 'RSA' },
+      ],
+      score: [
+        { r: 247, w: 10, o: 75.4, inning: 'south africa Inning 1' },
+        { r: 8, w: 0, o: 4, inning: 'South Africa,England Inning 1' },
+      ],
+    });
+    expect(m!.format).toBe('test');
+    expect(m!.oversPerInnings).toBe(90);
+    expect(m!.status).toBe('live');
+    expect(m!.inningsScores[0].battingTeamShort).toBe('RSA');
+    expect(m!.inningsScores[1].battingTeamShort).toBe('ENG');
+  });
+
   it('normalizes real CricketData /match_scorecard into ScorecardDTO with topScorer & highestWicketTaker', () => {
     const sc = normalizeCricApiScorecard(
       {

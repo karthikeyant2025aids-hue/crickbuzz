@@ -7,6 +7,7 @@ import { toMatchDTO } from '../../../utils/mappers.js';
 import { broadcastToMatch } from '../../websocket/broadcaster.js';
 import { cricketProvider } from './cricketData.provider.js';
 import type { CricketDataProvider, NormalizedProviderMatch } from './cricketProvider.interface.js';
+import { normalizeCricApiScorecard } from './providerNormalizer.js';
 
 function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
@@ -64,7 +65,7 @@ export async function getProviderStatus() {
     lastError: state?.lastError ?? null,
     pollIntervalMs: env.CRICKET_POLL_INTERVAL_MS,
     note: configured
-      ? 'Real matches use CricketData.org v1 score snapshots. Free tier allows 100 requests/day and scores may be delayed.'
+      ? 'Real matches use paginated CricketData.org v1 score snapshots (/currentMatches + /matches) with budget-aware /match_scorecard caching (10 hits/call). Free tier: 100 hits/day, delayed snapshots, no live ball-by-ball feed.'
       : 'CRICKET_API_KEY not configured. Always-live demo simulator remains fully operational.',
     lastSyncSummary,
   };
@@ -126,14 +127,28 @@ export async function syncRealMatches(
 
     const currentMatches = await provider.fetchCurrentMatches();
     let fixtureMatches: NormalizedProviderMatch[] = [];
+    // Sync quota accurately from provider info when available
+    const syncQuota = () => {
+      if (provider === cricketProvider) {
+        const info = cricketProvider.getLastQuotaInfo();
+        if (info?.hitsToday !== undefined) {
+          state!.requestsUsedToday = Math.max(state!.requestsUsedToday, info.hitsToday);
+        }
+        if (info?.hitsLimit !== undefined && info.hitsLimit > 0) {
+          state!.requestBudget = Math.min(info.hitsLimit, Math.max(env.CRICKET_DAILY_REQUEST_BUDGET, 1));
+        }
+      }
+    };
+    syncQuota();
+
     // Fetch upcoming fixtures within budget (skip if budget almost exhausted)
     if (state.requestsUsedToday < state.requestBudget) {
       try {
         state.requestsUsedToday += 1;
         await state.save();
         const rawFixtures = await provider.fetchFixtures();
-        // Keep real scheduled/upcoming fixtures cleanly
         fixtureMatches = rawFixtures.filter((m) => m.status === 'upcoming');
+        syncQuota();
       } catch {
         // Non-fatal: currentMatches already succeeded
       }
@@ -143,6 +158,53 @@ export async function syncRealMatches(
       mergedMap.set(m.providerMatchId, m);
     }
     const syncedCount = await upsertProviderMatches(Array.from(mergedMap.values()));
+
+    // Budget-aware real scorecard caching for the top live match(es) (/match_scorecard costs 10 hits)
+    const remainingBudget = state.requestBudget - state.requestsUsedToday;
+    if (remainingBudget >= 25) {
+      const liveFantasy = currentMatches.filter((m) => m.status === 'live' && m.fantasyEnabled);
+      for (const lm of liveFantasy.slice(0, 1)) {
+        const matchId = `real-${lm.providerMatchId}`;
+        const doc = await Match.findOne({ matchId });
+        if (!doc) continue;
+        const rawSc = doc.rawSnapshotScorecard as { updatedAt?: string; innings?: unknown[] } | null;
+        const ageMs = rawSc?.updatedAt ? Date.now() - new Date(rawSc.updatedAt).getTime() : Infinity;
+        const hasScorecard = Boolean(rawSc && Array.isArray(rawSc.innings) && rawSc.innings.length > 0);
+        if (!hasScorecard || ageMs >= 10 * 60_000) {
+          try {
+            const rawCard = await provider.fetchScorecard(lm.providerMatchId);
+            const normalized = normalizeCricApiScorecard(rawCard, {
+              matchId: doc.matchId,
+              currentCycle: doc.currentCycle,
+              lastSeq: doc.lastSeq,
+              teams: doc.teams,
+              inningsScores: doc.inningsScores || [],
+              resultText: doc.resultText ?? null,
+            });
+            if (normalized) {
+              doc.rawSnapshotScorecard = normalized;
+              doc.lastSyncedAt = new Date();
+              doc.lastSeq = (doc.lastSeq || 0) + 1;
+              await doc.save();
+              broadcastToMatch(matchId, {
+                type: 'score_snapshot',
+                eventId: `snap-${matchId}-${doc.lastSeq}`,
+                matchId,
+                cycle: doc.currentCycle,
+                seq: doc.lastSeq,
+                data: toMatchDTO(doc),
+              });
+            }
+            syncQuota();
+          } catch (scErr) {
+            logger.warn('Optional live scorecard fetch skipped', {
+              matchId,
+              error: scErr instanceof Error ? scErr.message : String(scErr),
+            });
+          }
+        }
+      }
+    }
 
     state.lastSuccessfulSync = new Date();
     state.consecutiveFailures = 0;

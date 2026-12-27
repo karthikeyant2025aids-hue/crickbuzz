@@ -118,8 +118,12 @@ export const MatchesPage: React.FC = () => {
         </div>
       ) : matches.length === 0 ? (
         <EmptyState
-          title="No matches found"
-          description="Try clearing your search or filters to see available matches."
+          title={status === 'live' && source === 'real' ? 'No live matches currently' : 'No matches found'}
+          description={
+            status === 'live' && source === 'real'
+              ? 'No real-world match is live right now. Clear the Live filter to browse real upcoming fixtures and recent results.'
+              : 'Try clearing your search or filters to see available matches.'
+          }
         />
       ) : (
         <div className="space-y-6">

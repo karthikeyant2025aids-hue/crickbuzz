@@ -10,7 +10,15 @@ interface CricApiResponse<T> {
   info?: {
     hitsToday?: number;
     hitsLimit?: number;
+    totalRows?: number;
+    offsetRows?: number;
   };
+}
+
+export interface ProviderQuotaInfo {
+  hitsToday?: number;
+  hitsLimit?: number;
+  totalRows?: number;
 }
 
 /**
@@ -27,10 +35,15 @@ export class CricketDataOrgProvider implements CricketDataProvider {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly timeoutMs = 10_000;
+  private lastQuotaInfo: ProviderQuotaInfo | null = null;
 
   constructor(apiKey = env.CRICKET_API_KEY, baseUrl = env.CRICKET_API_BASE_URL) {
     this.apiKey = apiKey.trim();
     this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
+
+  public getLastQuotaInfo(): ProviderQuotaInfo | null {
+    return this.lastQuotaInfo;
   }
 
   public isConfigured(): boolean {
@@ -70,6 +83,13 @@ export class CricketDataOrgProvider implements CricketDataProvider {
       }
 
       const body = (await res.json()) as CricApiResponse<T>;
+      if (body.info) {
+        this.lastQuotaInfo = {
+          hitsToday: body.info.hitsToday,
+          hitsLimit: body.info.hitsLimit,
+          totalRows: body.info.totalRows,
+        };
+      }
       if (body.status === 'failure') {
         throw new Error(`CricketData failure: ${body.reason || 'unknown provider error'}`);
       }
@@ -80,17 +100,40 @@ export class CricketDataOrgProvider implements CricketDataProvider {
   }
 
   public async fetchCurrentMatches(): Promise<NormalizedProviderMatch[]> {
-    const res = await this.request<CricApiMatchItem[]>('/currentMatches', { offset: '0' });
-    const items = Array.isArray(res.data) ? res.data : [];
+    const pageSize = 25;
+    const maxPages = 3; // Guard daily free-tier quota (max 75 matches / 3 hits per sync)
     const normalized: NormalizedProviderMatch[] = [];
-    for (const item of items) {
-      const m = normalizeCricApiMatch(item);
-      if (m) normalized.push(m);
+    const seen = new Set<string>();
+    let totalRows = 0;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const offset = page * pageSize;
+      const res = await this.request<CricApiMatchItem[]>('/currentMatches', {
+        offset: String(offset),
+      });
+      const items = Array.isArray(res.data) ? res.data : [];
+      if (typeof res.info?.totalRows === 'number') {
+        totalRows = res.info.totalRows;
+      }
+      for (const item of items) {
+        if (!item.id || seen.has(item.id)) continue;
+        seen.add(item.id);
+        const m = normalizeCricApiMatch(item);
+        if (m) normalized.push(m);
+      }
+      // Stop if this page was partial or we've already fetched every row
+      if (items.length < pageSize || (totalRows > 0 && offset + items.length >= totalRows)) {
+        break;
+      }
     }
-    logger.info('Fetched current matches from CricketData', {
+
+    const liveCount = normalized.filter((m) => m.status === 'live').length;
+    logger.info('Fetched current matches from CricketData (paginated)', {
       count: normalized.length,
-      hitsToday: res.info?.hitsToday,
-      hitsLimit: res.info?.hitsLimit,
+      liveCount,
+      totalRows: totalRows || normalized.length,
+      hitsToday: this.lastQuotaInfo?.hitsToday,
+      hitsLimit: this.lastQuotaInfo?.hitsLimit,
     });
     return normalized;
   }

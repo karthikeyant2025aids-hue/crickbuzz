@@ -43,13 +43,57 @@ export interface CricApiMatchItem {
   fantasyEnabled?: boolean;
 }
 
-export function normalizeFormat(raw?: string): { format: MatchFormat; oversPerInnings: number } {
+export function normalizeFormat(raw?: string, fallbackTitle?: string): { format: MatchFormat; oversPerInnings: number } {
   const f = (raw || '').toLowerCase();
   if (f.includes('t20')) return { format: 't20', oversPerInnings: 20 };
   if (f.includes('t10')) return { format: 't10', oversPerInnings: 10 };
   if (f.includes('odi')) return { format: 'odi', oversPerInnings: 50 };
   if (f.includes('test')) return { format: 'test', oversPerInnings: 90 };
+
+  // Some live CricketData matches omit matchType (e.g. "South Africa vs England, 2nd Test")
+  const title = (fallbackTitle || '').toLowerCase();
+  if (/\bt20i?\b/.test(title)) return { format: 't20', oversPerInnings: 20 };
+  if (/\bt10\b/.test(title)) return { format: 't10', oversPerInnings: 10 };
+  if (/\bodi\b/.test(title) || /\bone day\b/.test(title)) return { format: 'odi', oversPerInnings: 50 };
+  if (/\btest\b/.test(title)) return { format: 'test', oversPerInnings: 90 };
   return { format: 'other', oversPerInnings: 20 };
+}
+
+function resolveBattingTeam(
+  rawInningLabel: string | undefined,
+  teams: [TeamRefDTO, TeamRefDTO],
+  idx: number,
+  prevBattingTeamId: string | null
+): TeamRefDTO {
+  const cleaned = (rawInningLabel || '').toLowerCase().replace(/\binning\s*\d*/g, '').trim();
+  const [t0, t1] = teams;
+
+  const tokenMatchesTeam = (token: string, team: TeamRefDTO): boolean => {
+    if (!token) return false;
+    const tName = team.name.toLowerCase();
+    const tShort = team.shortName.toLowerCase();
+    return token.includes(tName) || (tShort.length >= 2 && token === tShort);
+  };
+
+  if (cleaned.includes(',')) {
+    // CricketData often labels 2nd innings as "TeamA,TeamB Inning 1" in arbitrary order
+    // (e.g., "South Africa,England Inning 1" OR "Thailand,Uzbekistan Inning 1").
+    // Prefer the team that did NOT bat in the previous innings.
+    const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+    const hasT0 = parts.some((p) => tokenMatchesTeam(p, t0));
+    const hasT1 = parts.some((p) => tokenMatchesTeam(p, t1));
+    if (hasT0 && hasT1 && prevBattingTeamId) {
+      return prevBattingTeamId === t0.id ? t1 : t0;
+    }
+    const lead = parts[0] || '';
+    if (tokenMatchesTeam(lead, t0)) return t0;
+    if (tokenMatchesTeam(lead, t1)) return t1;
+  }
+
+  if (tokenMatchesTeam(cleaned, t0)) return t0;
+  if (tokenMatchesTeam(cleaned, t1)) return t1;
+  if (prevBattingTeamId) return prevBattingTeamId === t0.id ? t1 : t0;
+  return idx === 0 ? t0 : t1;
 }
 
 export function normalizeStatus(item: CricApiMatchItem): MatchStatus {
@@ -85,7 +129,7 @@ function slugify(str: string): string {
 export function normalizeCricApiMatch(item: CricApiMatchItem): NormalizedProviderMatch | null {
   if (!item.id || !item.name) return null;
 
-  const { format, oversPerInnings } = normalizeFormat(item.matchType);
+  const { format, oversPerInnings } = normalizeFormat(item.matchType, item.name);
   const status = normalizeStatus(item);
 
   const info0 = item.teamInfo?.[0];
@@ -113,18 +157,10 @@ export function normalizeCricApiMatch(item: CricApiMatchItem): NormalizedProvide
   ];
 
   const rawScores = Array.isArray(item.score) ? item.score : [];
+  let prevBattingTeamId: string | null = null;
   const inningsScores: InningsScoreDTO[] = rawScores.map((s, idx) => {
-    const rawLabel = (s.inning || '').toLowerCase().replace(/\binning\s*\d*/g, '').trim();
-    const battingToken = rawLabel.split(',')[0].trim();
-    const matches0 =
-      battingToken.length > 0 &&
-      (battingToken.includes(name0.toLowerCase()) ||
-        (short0.length >= 2 && battingToken === short0.toLowerCase()));
-    const matches1 =
-      battingToken.length > 0 &&
-      (battingToken.includes(name1.toLowerCase()) ||
-        (short1.length >= 2 && battingToken === short1.toLowerCase()));
-    const team = matches0 ? teams[0] : matches1 ? teams[1] : idx === 0 ? teams[0] : teams[1];
+    const team = resolveBattingTeam(s.inning, teams, idx, prevBattingTeamId);
+    prevBattingTeamId = team.id;
     const legalBalls = providerOversToLegalBalls(s.o);
     const runs = typeof s.r === 'number' ? s.r : 0;
     const wickets = typeof s.w === 'number' ? s.w : 0;
@@ -218,17 +254,11 @@ export function normalizeCricApiScorecard(
     return null;
   }
 
+  let prevBattingTeamId: string | null = null;
   const innings: InningsScorecardDTO[] = payload.scorecard.map((inn, idx) => {
-    const rawLabel = (inn.inning || '').toLowerCase().replace(/\binning\s*\d*/g, '').trim();
-    const battingToken = rawLabel.split(',')[0].trim();
     const [t0, t1] = match.teams;
-    const isT1 =
-      battingToken.length > 0 &&
-      (battingToken.includes(t1.name.toLowerCase()) || battingToken === t1.shortName.toLowerCase());
-    const isT0 =
-      battingToken.length > 0 &&
-      (battingToken.includes(t0.name.toLowerCase()) || battingToken === t0.shortName.toLowerCase());
-    const battingTeam = isT0 ? t0 : isT1 ? t1 : idx === 0 ? t0 : t1;
+    const battingTeam = resolveBattingTeam(inn.inning, match.teams, idx, prevBattingTeamId);
+    prevBattingTeamId = battingTeam.id;
     const bowlingTeam = battingTeam.id === t0.id ? t1 : t0;
 
     const scoreSnap = match.inningsScores[idx];

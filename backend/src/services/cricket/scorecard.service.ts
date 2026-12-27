@@ -2,6 +2,7 @@ import type { AnalyticsDTO, ScorecardDTO } from '@krikbuzz/shared';
 import { Ball } from '../../models/Ball.js';
 import { Match } from '../../models/Match.js';
 import { Player } from '../../models/Player.js';
+import { ProviderSyncState } from '../../models/ProviderSyncState.js';
 import { AppError } from '../../utils/errors.js';
 import { toBallDTO } from '../../utils/mappers.js';
 import { cricketProvider } from './providers/cricketData.provider.js';
@@ -39,19 +40,36 @@ export async function getMatchScorecard(matchId: string): Promise<ScorecardDTO> 
       cricketProvider.isConfigured()
     ) {
       try {
-        const providerRaw = await cricketProvider.fetchScorecard(match.providerMatchId);
-        const normalized = normalizeCricApiScorecard(providerRaw, {
-          matchId: match.matchId,
-          currentCycle: match.currentCycle,
-          lastSeq: match.lastSeq,
-          teams: match.teams,
-          inningsScores: match.inningsScores || [],
-          resultText: match.resultText ?? null,
+        const today = new Date().toISOString().slice(0, 10);
+        const syncState = await ProviderSyncState.findOne({
+          provider: cricketProvider.name,
+          matchId: '__global__',
         });
-        if (normalized) {
-          raw = normalized;
-          match.rawSnapshotScorecard = normalized;
-          await match.save().catch(() => undefined);
+        const remaining =
+          syncState && syncState.date === today
+            ? syncState.requestBudget - syncState.requestsUsedToday
+            : 100;
+        if (remaining >= 10) {
+          const providerRaw = await cricketProvider.fetchScorecard(match.providerMatchId);
+          const normalized = normalizeCricApiScorecard(providerRaw, {
+            matchId: match.matchId,
+            currentCycle: match.currentCycle,
+            lastSeq: match.lastSeq,
+            teams: match.teams,
+            inningsScores: match.inningsScores || [],
+            resultText: match.resultText ?? null,
+          });
+          if (normalized) {
+            raw = normalized;
+            match.rawSnapshotScorecard = normalized;
+            await match.save().catch(() => undefined);
+          }
+          const info = cricketProvider.getLastQuotaInfo();
+          if (syncState && info?.hitsToday !== undefined) {
+            syncState.date = today;
+            syncState.requestsUsedToday = Math.max(syncState.requestsUsedToday, info.hitsToday);
+            await syncState.save().catch(() => undefined);
+          }
         }
       } catch {
         // Provider unavailable or quota exhausted — return empty snapshot truthfully

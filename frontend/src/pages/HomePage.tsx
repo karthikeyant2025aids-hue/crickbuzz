@@ -192,9 +192,7 @@ export const HomePage: React.FC = () => {
               />
             ) : realLiveMatches.length === 0 ? (
               <Card className="border-dashed border-[#A8B5D1]/25">
-                <p className="text-sm font-bold text-[#F1F5FF]">
-                  No real match is currently live on CricketData.org
-                </p>
+                <p className="text-sm font-bold text-[#F1F5FF]">No live matches currently</p>
                 <p className="mt-1 text-xs text-[#A8B5D1]">
                   Real upcoming fixtures and recent completed results appear below. Simulated data
                   is never substituted as a real match.
