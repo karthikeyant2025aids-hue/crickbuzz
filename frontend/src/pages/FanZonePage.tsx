@@ -4,7 +4,7 @@ import type { ChatMessageDTO, WsServerEvent } from '@krikbuzz/shared';
 import { chatService } from '../services/feature.services';
 import { connectMatchSocket, type WsConnectionStatus } from '../services/websocket.service';
 import { FanChatPanel } from '../components/chat/FanChatPanel';
-import { ConnectionPill } from '../components/common/UI';
+import { Badge, ConnectionPill } from '../components/common/UI';
 
 export const FanZonePage: React.FC = () => {
   const matchId = 'demo';
@@ -36,13 +36,16 @@ export const FanZonePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="broadcast-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#10243A]">
-            <MessageCircle className="h-6 w-6 text-[#087F5B]" /> Fan Zone
-          </h1>
-          <p className="text-sm text-[#64748B]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#F1F5FF]">
+              <MessageCircle className="h-6 w-6 text-[#00E5FF]" /> Fan Zone
+            </h1>
+            <Badge tone="demo">Demo Room</Badge>
+          </div>
+          <p className="mt-1 text-sm text-[#A8B5D1]">
             Real-time moderated chat room for the live Demo Match (Emerald Chargers vs Harbor Kings).
           </p>
         </div>

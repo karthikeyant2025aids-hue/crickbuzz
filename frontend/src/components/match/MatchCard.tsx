@@ -23,8 +23,10 @@ export const MatchCard: React.FC<MatchCardProps> = ({
 
   return (
     <article
-      className={`group flex flex-col justify-between rounded-2xl border bg-white p-4 sm:p-5 transition hover:border-[#087F5B]/45 ${
-        featured ? 'border-[#087F5B]/35 ring-1 ring-[#087F5B]/10' : 'border-[#E2E8F0]'
+      className={`broadcast-card broadcast-card-interactive group flex flex-col justify-between rounded-2xl p-4 sm:p-5 ${
+        featured
+          ? 'border-[#00E5FF]/40 ring-1 ring-[#00E5FF]/20'
+          : ''
       }`}
     >
       <div>
@@ -35,11 +37,11 @@ export const MatchCard: React.FC<MatchCardProps> = ({
                 <LiveDot /> LIVE
               </Badge>
             ) : match.status === 'upcoming' ? (
-              <Badge tone="amber">Upcoming</Badge>
+              <Badge tone="brand">Upcoming</Badge>
             ) : (
               <Badge tone="neutral">{match.status}</Badge>
             )}
-            <Badge tone={match.sourceType === 'demo' ? 'demo' : 'brand'}>
+            <Badge tone={match.sourceType === 'demo' ? 'demo' : 'amber'}>
               {match.sourceType === 'demo' ? (
                 <>
                   <Radio className="h-3 w-3" /> Demo Sim
@@ -48,7 +50,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
                 'Real Match'
               )}
             </Badge>
-            <Badge tone="neutral">{match.format.toUpperCase()}</Badge>
+            <Badge tone="navy">{match.format.toUpperCase()}</Badge>
           </div>
           {onToggleFavourite && (
             <button
@@ -57,8 +59,8 @@ export const MatchCard: React.FC<MatchCardProps> = ({
               aria-label={`Favourite ${team0.name}`}
               className={`rounded-lg p-1.5 transition ${
                 isFavourite
-                  ? 'bg-red-50 text-[#E53935]'
-                  : 'text-[#64748B] hover:bg-slate-100 hover:text-[#10243A]'
+                  ? 'bg-[#FF4D6D]/20 text-[#FF4D6D]'
+                  : 'text-[#A8B5D1] hover:bg-white/10 hover:text-[#F1F5FF]'
               }`}
             >
               <Heart className={`h-4 w-4 ${isFavourite ? 'fill-current' : ''}`} />
@@ -66,55 +68,70 @@ export const MatchCard: React.FC<MatchCardProps> = ({
           )}
         </div>
 
-        <p className="mt-2.5 text-xs font-medium text-[#64748B] truncate">{match.series}</p>
+        <p className="mt-2.5 text-xs font-medium text-[#A8B5D1] truncate">{match.series}</p>
 
-        <div className="mt-3 space-y-2.5">
+        <div className="mt-3.5 space-y-2.5">
           {[
             { team: team0, score: score0 },
             { team: team1, score: score1 },
           ].map(({ team, score }) => (
             <div key={team.id} className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold text-white"
-                  style={{ backgroundColor: team.color || '#10243A' }}
-                >
-                  {team.shortName.slice(0, 3)}
-                </span>
+                {team.logoUrl ? (
+                  <img
+                    src={team.logoUrl}
+                    alt={`${team.name} flag`}
+                    className="h-8 w-8 shrink-0 rounded-lg border border-white/10 bg-[#111936] object-cover"
+                    loading="lazy"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-[11px] font-extrabold text-white"
+                    style={{
+                      background: `linear-gradient(135deg, ${team.color || '#00E5FF'}88, #111936)`,
+                    }}
+                  >
+                    {team.shortName.slice(0, 3)}
+                  </span>
+                )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[#10243A]">{team.name}</p>
+                  <p className="truncate text-sm font-bold text-[#F1F5FF]">{team.name}</p>
                 </div>
               </div>
               <div className="text-right tabular-score shrink-0">
                 {score ? (
                   <>
-                    <span className="text-base font-extrabold text-[#10243A]">
+                    <span className="text-lg font-extrabold text-[#F1F5FF]">
                       {score.runs}/{score.wickets}
                     </span>
-                    <span className="ml-1.5 text-xs font-medium text-[#64748B]">
+                    <span className="ml-1.5 text-xs font-medium text-[#A8B5D1]">
                       ({score.overs})
                     </span>
                   </>
                 ) : (
-                  <span className="text-xs font-medium text-[#64748B]">—</span>
+                  <span className="text-xs font-medium text-[#A8B5D1]">—</span>
                 )}
               </div>
             </div>
           ))}
         </div>
 
-        <div className="mt-3.5 rounded-xl bg-[#F5F7FA] px-3 py-2 text-xs font-medium text-[#10243A]">
+        <div className="mt-3.5 rounded-xl border border-white/10 bg-[#111936]/90 px-3 py-2 text-xs font-medium text-[#F1F5FF]">
           {match.resultText ? (
-            <span className="font-semibold text-[#087F5B]">{match.resultText}</span>
+            <span className="font-bold text-[#B6FF3B]">{match.resultText}</span>
           ) : match.status === 'live' && typeof match.target === 'number' && match.runsRequired !== null ? (
             <span>
-              Target {match.target} • Need <strong>{match.runsRequired}</strong> off{' '}
+              Target <strong className="text-[#00E5FF]">{match.target}</strong> • Need{' '}
+              <strong className="text-[#B6FF3B]">{match.runsRequired}</strong> off{' '}
               <strong>{match.ballsRemaining}</strong> balls
             </span>
           ) : match.statusNote ? (
-            <span>{match.statusNote}</span>
+            <span className="text-[#00E5FF]">{match.statusNote}</span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[#64748B]">
+            <span className="inline-flex items-center gap-1 text-[#A8B5D1]">
               <Clock className="h-3.5 w-3.5" />
               {new Date(match.startTime).toLocaleString()}
             </span>
@@ -122,14 +139,14 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
-        <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B] truncate">
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#A8B5D1]/15 pt-3">
+        <span className="inline-flex items-center gap-1 text-[11px] text-[#A8B5D1] truncate">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8B5CF6]" />
           <span className="truncate">{match.venue}</span>
         </span>
         <Link
           to={`/matches/${match.id}`}
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#087F5B] hover:text-[#066347]"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-[#00E5FF] hover:text-[#B6FF3B] transition"
         >
           Match Centre <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
         </Link>

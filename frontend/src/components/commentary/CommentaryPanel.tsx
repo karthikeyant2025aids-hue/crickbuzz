@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUp, Check, Copy, Sparkles } from 'lucide-react';
 import type { CommentaryEntryDTO } from '@krikbuzz/shared';
-import { Badge, Card, EmptyState } from '../common/UI';
+import { Badge, Card, EmptyState, Skeleton } from '../common/UI';
 import { useToast } from '../../context/ToastContext';
 
 interface CommentaryPanelProps {
@@ -58,10 +58,10 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 filter === key
-                  ? 'bg-[#10243A] text-white'
-                  : 'bg-[#F5F7FA] text-[#64748B] hover:bg-slate-200'
+                  ? 'bg-[#00E5FF] text-[#0B1026] shadow-[0_0_12px_-3px_rgba(0,229,255,0.55)]'
+                  : 'border border-[#A8B5D1]/20 bg-[#111936] text-[#A8B5D1] hover:border-[#00E5FF]/40 hover:text-[#F1F5FF]'
               }`}
             >
               {label}
@@ -72,21 +72,21 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
         <button
           type="button"
           onClick={() => setPausedScroll((p) => !p)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
             pausedScroll
-              ? 'border-amber-300 bg-amber-50 text-amber-700'
-              : 'border-[#E2E8F0] text-[#64748B] hover:bg-slate-50'
+              ? 'border-[#B6FF3B]/45 bg-[#B6FF3B]/15 text-[#B6FF3B]'
+              : 'border-[#A8B5D1]/20 bg-[#111936] text-[#A8B5D1] hover:text-[#F1F5FF]'
           }`}
         >
           <ArrowUp className="h-3 w-3" />
-          {pausedScroll ? 'Reading Mode (Paused)' : 'Auto-updating'}
+          {pausedScroll ? 'Reading Mode' : 'Auto-updating'}
         </button>
       </div>
 
       {loading && entries.length === 0 ? (
-        <div className="space-y-3 py-4">
+        <div className="space-y-3 py-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+            <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -104,7 +104,13 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
             filtered.reduce((map, entry) => {
               const overIdx = Math.floor(Number(String(entry.displayOver).split('.')[0]) || 0);
               const key = `${entry.innings}-${overIdx}`;
-              const list = map.get(key) || { innings: entry.innings, overLabel: overIdx + 1, runs: 0, wickets: 0, items: [] as CommentaryEntryDTO[] };
+              const list = map.get(key) || {
+                innings: entry.innings,
+                overLabel: overIdx + 1,
+                runs: 0,
+                wickets: 0,
+                items: [] as CommentaryEntryDTO[],
+              };
               list.runs += entry.totalRuns;
               if (entry.isWicket) list.wickets += 1;
               list.items.push(entry);
@@ -113,40 +119,43 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
             }, new Map<string, { innings: number; overLabel: number; runs: number; wickets: number; items: CommentaryEntryDTO[] }>())
           ).map(([groupKey, group]) => (
             <div key={groupKey} className="space-y-1">
-              <div className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-1.5 text-[11px] font-bold text-[#10243A] tabular-score">
-                <span>
+              <div className="flex items-center justify-between rounded-xl border border-[#00E5FF]/20 bg-[#111936] px-3.5 py-2 text-[11px] font-bold text-[#F1F5FF] tabular-score">
+                <span className="text-[#00E5FF]">
                   Innings {group.innings} • Over {group.overLabel}
                 </span>
-                <span className="text-[#64748B]">
-                  {group.runs} run{group.runs === 1 ? '' : 's'}
-                  {group.wickets > 0 ? ` • ${group.wickets} wkt` : ''}
+                <span className="text-[#A8B5D1]">
+                  <strong className="text-[#B6FF3B]">{group.runs}</strong> run
+                  {group.runs === 1 ? '' : 's'}
+                  {group.wickets > 0 ? (
+                    <span className="text-[#FF4D6D]"> • {group.wickets} wkt</span>
+                  ) : null}
                 </span>
               </div>
-              <ul className="divide-y divide-[#E2E8F0]">
+              <ul className="divide-y divide-[#A8B5D1]/12">
                 {group.items.map((entry) => (
                   <li
                     key={`${entry.ballSeq}-${entry.id}`}
-                    className={`flex items-start gap-3 py-3.5 ${
+                    className={`flex items-start gap-3 py-3.5 px-2 rounded-xl transition ${
                       entry.isWicket
-                        ? 'bg-red-50/60 -mx-4 px-4 sm:-mx-5 sm:px-5'
+                        ? 'bg-[#FF4D6D]/12 border-l-2 border-[#FF4D6D]'
                         : entry.isBoundary
-                          ? 'bg-amber-50/40 -mx-4 px-4 sm:-mx-5 sm:px-5'
-                          : ''
+                          ? 'bg-[#B6FF3B]/8 border-l-2 border-[#B6FF3B]'
+                          : 'hover:bg-white/[0.03]'
                     }`}
                   >
                     <div className="flex flex-col items-center shrink-0 w-12">
-                      <span className="text-xs font-extrabold text-[#10243A] tabular-score">
+                      <span className="text-xs font-extrabold text-[#F1F5FF] tabular-score">
                         {entry.displayOver}
                       </span>
                       <span
-                        className={`mt-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                        className={`mt-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold ${
                           entry.isWicket
-                            ? 'bg-[#E53935] text-white'
+                            ? 'bg-[#FF4D6D] text-white'
                             : entry.totalRuns >= 6
-                              ? 'bg-[#087F5B] text-white'
+                              ? 'bg-[#B6FF3B] text-[#0B1026]'
                               : entry.totalRuns === 4
-                                ? 'bg-[#F5A623] text-[#10243A]'
-                                : 'bg-slate-200 text-[#10243A]'
+                                ? 'bg-[#00E5FF] text-[#0B1026]'
+                                : 'bg-[#1F2E52] text-[#F1F5FF]'
                         }`}
                       >
                         {entry.isWicket ? 'W' : entry.totalRuns}
@@ -154,26 +163,26 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <span className="text-xs font-semibold text-[#64748B]">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="text-xs font-semibold text-[#A8B5D1]">
                           {entry.bowlerName} to {entry.batterName}
                         </span>
                         {entry.generationType === 'ai' ? (
-                          <Badge tone="brand" className="text-[10px] py-0">
+                          <Badge tone="violet" className="text-[9px] py-0">
                             <Sparkles className="h-2.5 w-2.5" /> AI
                           </Badge>
                         ) : entry.generationType === 'provider' ? (
-                          <Badge tone="neutral" className="text-[10px] py-0">
+                          <Badge tone="brand" className="text-[9px] py-0">
                             Provider
                           </Badge>
                         ) : (
-                          <Badge tone="neutral" className="text-[10px] py-0">
+                          <Badge tone="neutral" className="text-[9px] py-0">
                             Fact
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm leading-relaxed text-[#10243A]">{entry.text}</p>
-                      <p className="mt-1 text-[11px] text-[#64748B]">
+                      <p className="text-sm leading-relaxed text-[#F1F5FF]">{entry.text}</p>
+                      <p className="mt-1 text-[11px] text-[#A8B5D1]">
                         Innings {entry.innings} • {new Date(entry.timestamp).toLocaleTimeString()}
                       </p>
                     </div>
@@ -182,10 +191,10 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
                       type="button"
                       onClick={() => handleCopy(entry)}
                       aria-label="Copy commentary"
-                      className="shrink-0 rounded-lg p-1.5 text-[#64748B] hover:bg-white hover:text-[#10243A]"
+                      className="shrink-0 rounded-lg p-1.5 text-[#A8B5D1] hover:bg-white/10 hover:text-[#00E5FF] transition"
                     >
                       {copiedId === entry.id ? (
-                        <Check className="h-4 w-4 text-[#087F5B]" />
+                        <Check className="h-4 w-4 text-[#B6FF3B]" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -203,7 +212,7 @@ export const CommentaryPanel: React.FC<CommentaryPanelProps> = ({
           <button
             type="button"
             onClick={onLoadOlder}
-            className="rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-bold text-[#10243A] hover:bg-slate-50"
+            className="rounded-xl border border-[#A8B5D1]/25 bg-[#111936] px-4 py-2 text-xs font-bold text-[#F1F5FF] hover:border-[#00E5FF]/50 transition"
           >
             Load older deliveries
           </button>

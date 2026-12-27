@@ -66,19 +66,18 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-[#10243A]">Next-Over Prediction</h3>
+                <h3 className="text-base font-bold text-[#F1F5FF]">Next-Over Prediction</h3>
                 <Badge tone="amber">Points Only</Badge>
               </div>
-              <p className="mt-0.5 text-xs text-[#64748B]">
-                Exact bucket: <strong>+10 pts</strong> • Adjacent bucket: <strong>+3 pts</strong>{' '}
-                • Non-adjacent: 0 pts (extras included; locks on 1st ball incl. wide/no-ball)
+              <p className="mt-1 text-xs text-[#A8B5D1]">
+                Exact: <strong className="text-[#B6FF3B]">+10 pts</strong> • Adjacent:{' '}
+                <strong className="text-[#00E5FF]">+3 pts</strong> • Non-adjacent: 0 pts (extras
+                included; locks on 1st ball incl. wide/no-ball)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {match.currentScore && (
-                <Badge tone="neutral">
-                  Now: {match.currentScore.overs} ov
-                </Badge>
+                <Badge tone="navy">Now: {match.currentScore.overs} ov</Badge>
               )}
               {match.predictionAvailability.enabled && (
                 <Badge tone="brand">
@@ -89,38 +88,38 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
           </div>
 
           {!match.predictionAvailability.enabled ? (
-            <div className="flex items-center gap-3 rounded-xl bg-[#F5F7FA] p-4 text-sm text-[#64748B]">
-              <Lock className="h-5 w-5 shrink-0 text-[#64748B]" />
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#111936] p-4 text-sm text-[#A8B5D1]">
+              <Lock className="h-5 w-5 shrink-0 text-[#8B5CF6]" />
               <span>
                 {match.predictionAvailability.reason ||
                   'Predictions are currently closed for this match.'}
               </span>
             </div>
           ) : !user ? (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F5F7FA] p-6 text-center">
-              <Zap className="mx-auto h-7 w-7 text-[#F5A623]" />
-              <p className="mt-2 text-sm font-bold text-[#10243A]">
+            <div className="rounded-xl border border-dashed border-[#00E5FF]/35 bg-[#111936] p-6 text-center">
+              <Zap className="mx-auto h-7 w-7 text-[#B6FF3B]" />
+              <p className="mt-2 text-sm font-bold text-[#F1F5FF]">
                 Sign in to predict Over {displayOver}
               </p>
-              <p className="mt-1 text-xs text-[#64748B]">
+              <p className="mt-1 text-xs text-[#A8B5D1]">
                 Earn leaderboard points and unlock achievements — free points only, no real money.
               </p>
               <Link
                 to="/login"
-                className="mt-4 inline-flex rounded-xl bg-[#087F5B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#066347]"
+                className="btn-primary-cyan mt-4 inline-flex rounded-xl px-5 py-2 text-sm"
               >
                 Log in to Play
               </Link>
             </div>
           ) : existingForTarget ? (
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-[#E6F4EF] p-4">
-              <CheckCircle2 className="h-6 w-6 shrink-0 text-[#087F5B]" />
+            <div className="flex items-center gap-3 rounded-xl border border-[#B6FF3B]/40 bg-[#B6FF3B]/10 p-4">
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-[#B6FF3B]" />
               <div>
-                <p className="text-sm font-bold text-[#10243A]">
-                  Submitted: <span className="text-[#087F5B]">{existingForTarget.bucket} runs</span>{' '}
+                <p className="text-sm font-bold text-[#F1F5FF]">
+                  Submitted: <span className="text-[#B6FF3B]">{existingForTarget.bucket} runs</span>{' '}
                   for Innings {targetInnings}, Over {displayOver}
                 </p>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#A8B5D1]">
                   Status: {existingForTarget.status.toUpperCase()} — locks automatically at the
                   first delivery of Over {displayOver}.
                 </p>
@@ -138,14 +137,14 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
                       onClick={() => setSelected(b.value)}
                       className={`rounded-2xl border-2 p-4 text-left transition ${
                         active
-                          ? 'border-[#087F5B] bg-[#E6F4EF] shadow-xs'
-                          : 'border-[#E2E8F0] bg-white hover:border-[#087F5B]/40'
+                          ? 'border-[#00E5FF] bg-[#00E5FF]/15 shadow-[0_0_20px_-6px_rgba(0,229,255,0.5)]'
+                          : 'border-[#A8B5D1]/20 bg-[#111936] hover:border-[#00E5FF]/45'
                       }`}
                     >
-                      <p className="text-lg font-extrabold text-[#10243A] tabular-score">
+                      <p className="text-lg font-extrabold text-[#F1F5FF] tabular-score">
                         {b.label}
                       </p>
-                      <p className="mt-1 text-xs text-[#64748B]">{b.desc}</p>
+                      <p className="mt-1 text-xs text-[#A8B5D1]">{b.desc}</p>
                     </button>
                   );
                 })}
@@ -154,7 +153,7 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
                 type="button"
                 disabled={!selected || submitMut.isPending}
                 onClick={() => selected && submitMut.mutate(selected)}
-                className="w-full sm:w-auto rounded-xl bg-[#087F5B] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#066347] disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary-cyan w-full sm:w-auto rounded-xl px-6 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {submitMut.isPending ? 'Submitting...' : `Submit Prediction for Over ${displayOver}`}
               </button>
@@ -165,36 +164,38 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
         {/* My Prediction History */}
         {user && (
           <Card>
-            <h4 className="text-sm font-bold text-[#10243A] mb-3">Your Match Predictions</h4>
+            <h4 className="text-sm font-bold text-[#F1F5FF] mb-3">Your Match Predictions</h4>
             {myPredictions.length === 0 ? (
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#A8B5D1]">
                 No predictions placed for this match yet. Pick a bucket above!
               </p>
             ) : (
-              <ul className="divide-y divide-[#E2E8F0]">
+              <ul className="divide-y divide-[#A8B5D1]/12">
                 {myPredictions.slice(0, 12).map((p) => (
                   <li key={p.id} className="flex items-center justify-between py-2.5 text-xs">
                     <div>
-                      <span className="font-bold text-[#10243A]">
+                      <span className="font-bold text-[#F1F5FF]">
                         Inn {p.innings}, Over {p.displayOver}
                       </span>{' '}
-                      <span className="text-[#64748B]">
-                        (Cycle {p.cycle}) • Pick: <strong>{p.bucket}</strong>
+                      <span className="text-[#A8B5D1]">
+                        (Cycle {p.cycle}) • Pick:{' '}
+                        <strong className="text-[#00E5FF]">{p.bucket}</strong>
                       </span>
                       {p.status === 'scored' && p.actualBucket && (
-                        <span className="ml-2 text-[#64748B]">
-                          • Actual: <strong>{p.actualRuns}</strong> ({p.actualBucket})
+                        <span className="ml-2 text-[#A8B5D1]">
+                          • Actual: <strong className="text-[#F1F5FF]">{p.actualRuns}</strong> (
+                          {p.actualBucket})
                         </span>
                       )}
                     </div>
                     <Badge
                       tone={
                         p.points === 10
-                          ? 'brand'
+                          ? 'amber'
                           : p.points === 3
-                            ? 'amber'
+                            ? 'brand'
                             : p.status === 'locked'
-                              ? 'navy'
+                              ? 'violet'
                               : 'neutral'
                       }
                     >
@@ -211,31 +212,35 @@ export const PredictionPanel: React.FC<{ match: MatchDTO }> = ({ match }) => {
       {/* Match Leaderboard Preview */}
       <Card>
         <div className="flex items-center justify-between mb-3">
-          <h4 className="flex items-center gap-1.5 text-sm font-bold text-[#10243A]">
-            <Trophy className="h-4 w-4 text-[#F5A623]" /> Match Rankings
+          <h4 className="flex items-center gap-1.5 text-sm font-bold text-[#F1F5FF]">
+            <Trophy className="h-4 w-4 text-[#B6FF3B]" /> Match Rankings
           </h4>
-          <Link to="/leaderboard" className="text-xs font-semibold text-[#087F5B] hover:underline">
+          <Link to="/leaderboard" className="text-xs font-bold text-[#00E5FF] hover:underline">
             Full Table
           </Link>
         </div>
         {leaderboard.length === 0 ? (
-          <p className="text-xs text-[#64748B]">
-            Be the first to score points in this match!
-          </p>
+          <p className="text-xs text-[#A8B5D1]">Be the first to score points in this match!</p>
         ) : (
           <ul className="space-y-2">
             {leaderboard.slice(0, 8).map((entry) => (
               <li
                 key={entry.userId}
-                className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-[#111936] px-3 py-2 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white font-bold text-[#10243A] border border-[#E2E8F0]">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                      entry.rank === 1
+                        ? 'bg-[#B6FF3B] text-[#0B1026]'
+                        : 'bg-[#1F2E52] text-[#F1F5FF]'
+                    }`}
+                  >
                     {entry.rank}
                   </span>
-                  <span className="truncate font-semibold text-[#10243A]">{entry.name}</span>
+                  <span className="truncate font-semibold text-[#F1F5FF]">{entry.name}</span>
                 </div>
-                <span className="shrink-0 font-extrabold text-[#087F5B] tabular-score">
+                <span className="shrink-0 font-extrabold text-[#B6FF3B] tabular-score">
                   {entry.totalPoints} pts
                 </span>
               </li>

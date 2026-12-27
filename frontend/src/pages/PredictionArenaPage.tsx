@@ -25,10 +25,10 @@ export const PredictionArenaPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#10243A]">
-            <Zap className="h-6 w-6 text-[#F5A623]" /> Prediction Arena
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#F1F5FF]">
+            <Zap className="h-6 w-6 text-[#B6FF3B]" /> Prediction Arena
           </h1>
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm text-[#A8B5D1]">
             Predict the next over&apos;s run bucket. Free points only — no real-money betting.
           </p>
         </div>
@@ -38,7 +38,7 @@ export const PredictionArenaPage: React.FC = () => {
             value={selectedMatchId}
             onChange={(e) => setSelectedMatchId(e.target.value)}
             aria-label="Choose live match"
-            className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-semibold"
+            className="rounded-xl border border-[#A8B5D1]/20 bg-[#182440] px-3 py-2 text-sm font-semibold text-[#F1F5FF]"
           >
             {liveMatches.map((m) => (
               <option key={m.id} value={m.id}>

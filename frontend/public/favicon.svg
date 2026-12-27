@@ -1,10 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#087F5B" />
-  <rect x="20" y="18" width="4" height="30" rx="2" fill="#FFFFFF" opacity="0.92" />
-  <rect x="30" y="18" width="4" height="30" rx="2" fill="#FFFFFF" opacity="0.92" />
-  <rect x="40" y="18" width="4" height="30" rx="2" fill="#FFFFFF" opacity="0.92" />
-  <rect x="19" y="14" width="12" height="3.5" rx="1.75" fill="#F5A623" />
-  <rect x="33" y="14" width="12" height="3.5" rx="1.75" fill="#F5A623" />
-  <circle cx="43" cy="41" r="10" fill="#E53935" stroke="#FFFFFF" stroke-width="2.5" />
-  <path d="M36.5 34.5C40 38 45 43 49.5 47.5" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="2 2" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#g)" />
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#0B1026" fill-opacity="0.9" />
+  <rect x="20" y="19" width="4" height="29" rx="2" fill="#F1F5FF" />
+  <rect x="30" y="19" width="4" height="29" rx="2" fill="#F1F5FF" />
+  <rect x="40" y="19" width="4" height="29" rx="2" fill="#F1F5FF" />
+  <rect x="19" y="14.5" width="12" height="3.5" rx="1.75" fill="#B6FF3B" />
+  <rect x="33" y="14.5" width="12" height="3.5" rx="1.75" fill="#B6FF3B" />
+  <circle cx="43.5" cy="41.5" r="9.5" fill="#FF4D6D" stroke="#0B1026" stroke-width="2.5" />
+  <path d="M37 35C40.5 38.5 45.5 43.5 50 48" stroke="#F1F5FF" stroke-width="1.5" stroke-dasharray="2 2" stroke-linecap="round" />
 </svg>

@@ -52,37 +52,49 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="rounded-3xl border border-[#E2E8F0] bg-[#10243A] p-6 sm:p-8 text-white">
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-center">
-          <div className="lg:col-span-2 space-y-3">
+      {/* Stadium Broadcast Hero */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#00E5FF]/25 bg-gradient-to-br from-[#182440] via-[#121A38] to-[#0B1026] p-6 sm:p-8 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85),0_0_40px_-20px_rgba(0,229,255,0.35)]">
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#8B5CF6]/20 blur-3xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[#00E5FF]/15 blur-3xl"
+          aria-hidden="true"
+        />
+
+        <div className="relative grid gap-6 lg:grid-cols-3 lg:items-center">
+          <div className="lg:col-span-2 space-y-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="live">
-                <LiveDot /> Real-Time Match Centre
+                <LiveDot /> Broadcast Match Centre
               </Badge>
-              <Badge tone="amber">Points-Only Predictions</Badge>
+              <Badge tone="amber">Points-Only Arena</Badge>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.08] tracking-tight text-[#F1F5FF]">
               Every Ball. Every Fan.{' '}
-              <span className="text-[#45d3a3]">Every Moment.</span>
+              <span className="bg-gradient-to-r from-[#00E5FF] via-[#8B5CF6] to-[#B6FF3B] bg-clip-text text-transparent">
+                Every Moment.
+              </span>
             </h1>
-            <p className="max-w-xl text-sm sm:text-base text-slate-300">
-              Follow real-world cricket snapshots alongside our always-live T20 simulator — complete
-              with ball-by-ball replay, grounded AI insights, next-over predictions, and moderated
-              fan chat.
+            <p className="max-w-xl text-sm sm:text-base text-[#A8B5D1]">
+              Real international &amp; domestic cricket scores alongside an always-live T20 simulator
+              — powered by gap-free WebSocket replay, grounded Gemini AI, predictions, and live fan
+              chat.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                to="/matches/demo"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#087F5B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#09946b]"
+                to={featured ? `/matches/${featured.id}` : '/matches/demo'}
+                className="btn-primary-cyan inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm"
               >
-                <Radio className="h-4 w-4" /> Open Live Demo Match
+                <Radio className="h-4 w-4" />
+                {realLiveMatches.length > 0 ? 'Watch Live Match' : 'Open Featured Match'}
               </Link>
               <Link
-                to="/arena"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
+                to="/matches/demo"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#8B5CF6]/45 bg-[#8B5CF6]/15 px-4 py-2.5 text-sm font-bold text-[#F1F5FF] hover:bg-[#8B5CF6]/25 transition"
               >
-                <Zap className="h-4 w-4 text-[#F5A623]" /> Prediction Arena
+                <Zap className="h-4 w-4 text-[#B6FF3B]" /> Live Demo Simulator
               </Link>
             </div>
           </div>
@@ -90,25 +102,40 @@ export const HomePage: React.FC = () => {
           {featured && (
             <Link
               to={`/matches/${featured.id}`}
-              className="block rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur transition hover:bg-white/15"
+              className="broadcast-card-interactive block rounded-2xl border border-[#00E5FF]/35 bg-[#0B1026]/75 p-5 backdrop-blur-md"
             >
-              <div className="flex items-center justify-between text-xs text-slate-300 mb-3">
-                <span className="font-semibold uppercase tracking-wide">
-                  {featured.sourceType === 'demo' ? 'Featured Demo Live' : 'Featured Live'}
+              <div className="flex items-center justify-between text-[11px] text-[#A8B5D1] mb-3">
+                <span className="font-bold uppercase tracking-wider text-[#00E5FF]">
+                  {featured.sourceType === 'demo'
+                    ? 'Demo Simulator'
+                    : featured.status === 'live'
+                      ? 'Featured Real Live'
+                      : featured.status === 'upcoming'
+                        ? 'Next Real Fixture'
+                        : 'Latest Real Result'}
                 </span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 text-[#00E5FF]" />
               </div>
-              <p className="text-xs text-slate-300 truncate">{featured.series}</p>
-              <div className="mt-3 space-y-2 tabular-score">
+              <p className="text-xs text-[#A8B5D1] truncate">{featured.series}</p>
+              <div className="mt-3 space-y-2.5 tabular-score">
                 {featured.teams.map((t) => {
                   const sc = featured.inningsScores.find((s) => s.battingTeamId === t.id);
                   return (
-                    <div key={t.id} className="flex items-center justify-between">
-                      <span className="text-sm font-bold">{t.shortName}</span>
-                      <span className="text-xl font-extrabold">
+                    <div key={t.id} className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-sm font-bold text-[#F1F5FF] min-w-0">
+                        {t.logoUrl && (
+                          <img
+                            src={t.logoUrl}
+                            alt=""
+                            className="h-6 w-6 rounded-md object-cover bg-[#182440]"
+                          />
+                        )}
+                        <span className="truncate">{t.shortName}</span>
+                      </span>
+                      <span className="text-xl font-extrabold text-[#F1F5FF] shrink-0">
                         {sc ? `${sc.runs}/${sc.wickets}` : '—'}
                         {sc && (
-                          <span className="ml-1.5 text-xs font-medium text-slate-300">
+                          <span className="ml-1.5 text-xs font-medium text-[#A8B5D1]">
                             ({sc.overs})
                           </span>
                         )}
@@ -117,38 +144,39 @@ export const HomePage: React.FC = () => {
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs font-medium text-[#45d3a3]">
-                {featured.resultText || featured.statusNote || 'Tap to enter Match Centre'}
+              <p className="mt-3 text-xs font-bold text-[#B6FF3B] truncate">
+                {featured.resultText || featured.statusNote || 'Tap to open Match Centre'}
               </p>
             </Link>
           )}
         </div>
       </section>
 
-      {/* Provider Status Banner (honest, never pretends missing API key is live real data) */}
       {data?.provider && !data.provider.configured && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/12 px-4 py-3 text-xs text-[#F1F5FF]">
           <span>
-            <strong>Real cricket API note:</strong> External provider key is not configured in this
-            environment. The always-live T20 demo simulator is running continuously so every feature
-            works end-to-end.
+            <strong className="text-[#00E5FF]">Real cricket API note:</strong> External provider key
+            is not configured. The always-live T20 demo simulator remains fully operational.
           </span>
-          <Link to="/matches/demo" className="font-bold text-sky-800 underline">
-            Watch Demo
+          <Link to="/matches/demo" className="font-bold text-[#B6FF3B] underline">
+            Open Demo
           </Link>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          {/* Real Live Matches (Primary Section) */}
+          {/* Primary Section: Real Live Cricket */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#10243A]">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#F1F5FF]">
                 <LiveDot /> Real Live Cricket
               </h2>
-              <Link to="/matches?source=real" className="text-xs font-bold text-[#087F5B] hover:underline">
-                View all real matches
+              <Link
+                to="/matches?source=real"
+                className="text-xs font-bold text-[#00E5FF] hover:text-[#B6FF3B] transition"
+              >
+                View all real matches →
               </Link>
             </div>
 
@@ -163,12 +191,13 @@ export const HomePage: React.FC = () => {
                 description="Check that the Krikbuzz Live backend and MongoDB are running."
               />
             ) : realLiveMatches.length === 0 ? (
-              <Card className="bg-[#F8FAFC] border-dashed border-[#CBD5E1]">
-                <p className="text-sm font-bold text-[#10243A]">
+              <Card className="border-dashed border-[#A8B5D1]/25">
+                <p className="text-sm font-bold text-[#F1F5FF]">
                   No real match is currently live on CricketData.org
                 </p>
-                <p className="mt-1 text-xs text-[#64748B]">
-                  Real upcoming fixtures and recent completed results appear below. We never substitute simulated data as a real match.
+                <p className="mt-1 text-xs text-[#A8B5D1]">
+                  Real upcoming fixtures and recent completed results appear below. Simulated data
+                  is never substituted as a real match.
                 </p>
               </Card>
             ) : (
@@ -186,10 +215,9 @@ export const HomePage: React.FC = () => {
             )}
           </section>
 
-          {/* Upcoming Real Fixtures */}
           {upcomingMatches.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-lg font-extrabold text-[#10243A]">Upcoming Real Fixtures</h2>
+              <h2 className="text-lg font-extrabold text-[#F1F5FF]">Upcoming Real Fixtures</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 {upcomingMatches.slice(0, 6).map((m) => (
                   <MatchCard key={m.id} match={m} />
@@ -198,10 +226,9 @@ export const HomePage: React.FC = () => {
             </section>
           )}
 
-          {/* Recently Completed Real Matches */}
           {completedMatches.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-lg font-extrabold text-[#10243A]">Recent Real Results</h2>
+              <h2 className="text-lg font-extrabold text-[#F1F5FF]">Recent Real Results</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 {completedMatches.slice(0, 6).map((m) => (
                   <MatchCard key={m.id} match={m} />
@@ -210,12 +237,12 @@ export const HomePage: React.FC = () => {
             </section>
           )}
 
-          {/* Separate Always-Live Demo Simulator Section */}
+          {/* Clearly Separated Mandatory Demo Match */}
           {demoMatch && (
-            <section className="space-y-3 border-t border-[#E2E8F0] pt-5">
+            <section className="space-y-3 border-t border-[#A8B5D1]/15 pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#10243A]">
-                  <Radio className="h-4 w-4 text-sky-600" /> Always-Live Demo Simulator
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#F1F5FF]">
+                  <Radio className="h-4 w-4 text-[#8B5CF6]" /> Always-Live Demo Simulator
                 </h2>
                 <Badge tone="demo">Simulated • Not a Real Match</Badge>
               </div>
@@ -230,19 +257,22 @@ export const HomePage: React.FC = () => {
           )}
         </div>
 
-        {/* Right Sidebar: Leaderboard Preview + Quick AI */}
+        {/* Sidebar: Leaderboard + Ask AI */}
         <aside className="space-y-4">
           <Card>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#10243A]">
-                <Trophy className="h-4 w-4 text-[#F5A623]" /> Top Predictors
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#F1F5FF]">
+                <Trophy className="h-4 w-4 text-[#B6FF3B]" /> Top Predictors
               </h3>
-              <Link to="/leaderboard" className="text-xs font-semibold text-[#087F5B] hover:underline">
+              <Link
+                to="/leaderboard"
+                className="text-xs font-bold text-[#00E5FF] hover:underline"
+              >
                 Leaderboard
               </Link>
             </div>
             {globalBoard.length === 0 ? (
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#A8B5D1]">
                 No scored predictions yet. Jump into the Arena to claim #1!
               </p>
             ) : (
@@ -250,21 +280,21 @@ export const HomePage: React.FC = () => {
                 {globalBoard.slice(0, 5).map((entry) => (
                   <li
                     key={entry.userId}
-                    className="flex items-center justify-between rounded-xl bg-[#F5F7FA] px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-[#111936] px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
                           entry.rank === 1
-                            ? 'bg-[#F5A623] text-[#10243A]'
-                            : 'bg-white border border-[#E2E8F0] text-[#10243A]'
+                            ? 'bg-[#B6FF3B] text-[#0B1026]'
+                            : 'bg-[#1F2E52] text-[#F1F5FF]'
                         }`}
                       >
                         {entry.rank}
                       </span>
-                      <span className="truncate font-semibold text-[#10243A]">{entry.name}</span>
+                      <span className="truncate font-semibold text-[#F1F5FF]">{entry.name}</span>
                     </div>
-                    <span className="font-extrabold text-[#087F5B] tabular-score">
+                    <span className="font-extrabold text-[#B6FF3B] tabular-score">
                       {entry.totalPoints} pts
                     </span>
                   </li>
@@ -273,20 +303,20 @@ export const HomePage: React.FC = () => {
             )}
           </Card>
 
-          <Card className="bg-gradient-to-br from-[#E6F4EF] to-white border-emerald-200">
-            <div className="flex items-center gap-2 text-[#087F5B] mb-2">
-              <Sparkles className="h-4 w-4" />
-              <h3 className="text-sm font-bold">Ask the Match AI</h3>
+          <Card variant="ai">
+            <div className="flex items-center gap-2 text-[#C4B5FD] mb-2">
+              <Sparkles className="h-4 w-4 text-[#00E5FF]" />
+              <h3 className="text-sm font-extrabold text-[#F1F5FF]">Ask the Match AI</h3>
             </div>
-            <p className="text-xs text-[#10243A]/80 leading-relaxed">
+            <p className="text-xs text-[#A8B5D1] leading-relaxed">
               Ask about top scorers, bowling economy, last-five-over runs, or current partnerships.
-              Every figure is verified against MongoDB match records.
+              Every figure is strictly verified against stored match records.
             </p>
             <Link
               to="/ask-match"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#087F5B] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#066347]"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#00E5FF] px-4 py-2 text-xs font-extrabold text-[#0B1026] hover:brightness-110 transition"
             >
-              Open AI Assistant <ArrowRight className="h-3.5 w-3.5" />
+              Launch AI Assistant <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Card>
         </aside>

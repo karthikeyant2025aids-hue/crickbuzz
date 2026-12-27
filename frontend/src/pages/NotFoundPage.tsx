@@ -11,7 +11,7 @@ export const NotFoundPage: React.FC = () => (
       action={
         <Link
           to="/"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#087F5B] px-5 py-2.5 text-sm font-bold text-white"
+          className="btn-primary-cyan inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm"
         >
           <Home className="h-4 w-4" /> Back to Home
         </Link>

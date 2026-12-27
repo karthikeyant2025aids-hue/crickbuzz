@@ -33,7 +33,7 @@ export const NotificationsPage: React.FC = () => {
         title="Sign in for notifications"
         description="Get notified about prediction scores, achievements, and match updates."
         action={
-          <Link to="/login" className="rounded-xl bg-[#087F5B] px-5 py-2 text-sm font-bold text-white">
+          <Link to="/login" className="btn-primary-cyan rounded-xl px-5 py-2.5 text-sm">
             Log in
           </Link>
         }
@@ -44,21 +44,22 @@ export const NotificationsPage: React.FC = () => {
   const notifications = data?.notifications || [];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="broadcast-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#10243A]">
-            <Bell className="h-6 w-6 text-[#087F5B]" /> Notifications
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#F1F5FF]">
+            <Bell className="h-6 w-6 text-[#00E5FF]" /> Notifications
           </h1>
-          <p className="text-sm text-[#64748B]">
-            {data?.unreadCount ?? 0} unread alert(s).
+          <p className="mt-1 text-sm text-[#A8B5D1]">
+            <span className="font-bold text-[#00E5FF] tabular-score">{data?.unreadCount ?? 0}</span>{' '}
+            unread alert(s).
           </p>
         </div>
         {(data?.unreadCount ?? 0) > 0 && (
           <button
             type="button"
             onClick={() => readAllMut.mutate()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-bold text-[#087F5B] hover:bg-emerald-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#00E5FF]/35 bg-[#00E5FF]/12 px-3.5 py-2 text-xs font-bold text-[#00E5FF] transition hover:bg-[#00E5FF]/20"
           >
             <CheckCheck className="h-4 w-4" /> Mark all read
           </button>
@@ -75,21 +76,21 @@ export const NotificationsPage: React.FC = () => {
         />
       ) : (
         <Card padded={false} className="overflow-hidden">
-          <ul className="divide-y divide-[#E2E8F0]">
+          <ul className="divide-y divide-[#A8B5D1]/12">
             {notifications.map((n) => (
               <li
                 key={n.id}
-                className={`flex items-start justify-between gap-3 px-5 py-4 ${
-                  !n.readAt ? 'bg-[#E6F4EF]/40' : ''
+                className={`flex items-start justify-between gap-3 px-5 py-4 transition ${
+                  !n.readAt ? 'bg-[#00E5FF]/[0.06]' : 'hover:bg-[#1F2E52]/40'
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-bold text-[#10243A]">{n.title}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-[#F1F5FF]">{n.title}</p>
                     {!n.readAt && <Badge tone="brand">New</Badge>}
                   </div>
-                  <p className="mt-0.5 text-xs text-[#64748B]">{n.message}</p>
-                  <p className="mt-1 text-[11px] text-[#64748B]">
+                  <p className="mt-0.5 text-xs text-[#A8B5D1]">{n.message}</p>
+                  <p className="mt-1 text-[11px] text-[#A8B5D1]/70">
                     {new Date(n.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -97,7 +98,7 @@ export const NotificationsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => readMut.mutate(n.id)}
-                    className="shrink-0 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#10243A] hover:bg-slate-50"
+                    className="shrink-0 rounded-lg border border-[#A8B5D1]/25 bg-[#111936] px-2.5 py-1.5 text-[11px] font-semibold text-[#F1F5FF] transition hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
                   >
                     Mark read
                   </button>

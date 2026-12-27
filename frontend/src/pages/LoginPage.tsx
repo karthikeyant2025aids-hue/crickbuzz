@@ -36,19 +36,19 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
+    <div className="mx-auto max-w-md py-10">
       <div className="mb-6 flex justify-center">
-        <BrandMark size={42} />
+        <BrandMark size={44} />
       </div>
       <Card className="p-6 sm:p-7">
-        <h1 className="text-xl font-extrabold text-[#10243A]">Log in to your account</h1>
-        <p className="mt-1 text-sm text-[#64748B]">
+        <h1 className="text-xl font-extrabold text-[#F1F5FF]">Log in to your account</h1>
+        <p className="mt-1 text-sm text-[#A8B5D1]">
           Predict overs, climb leaderboards, and chat live with fans.
         </p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-bold text-[#10243A] mb-1">
+            <label htmlFor="email" className="mb-1.5 block text-xs font-bold text-[#F1F5FF]">
               Email address
             </label>
             <input
@@ -56,16 +56,16 @@ export const LoginPage: React.FC = () => {
               type="email"
               autoComplete="email"
               {...register('email')}
-              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] px-3.5 py-2.5 text-sm focus:border-[#087F5B] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#A8B5D1]/20 bg-[#111936] px-3.5 py-2.5 text-sm text-[#F1F5FF] placeholder:text-[#A8B5D1]/55 focus:border-[#00E5FF] focus:outline-none"
               placeholder="you@example.com"
             />
             {errors.email && (
-              <p className="mt-1 text-xs font-medium text-[#E53935]">{errors.email.message}</p>
+              <p className="mt-1 text-xs font-medium text-[#FF4D6D]">{errors.email.message}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-bold text-[#10243A] mb-1">
+            <label htmlFor="password" className="mb-1.5 block text-xs font-bold text-[#F1F5FF]">
               Password
             </label>
             <div className="relative">
@@ -74,35 +74,35 @@ export const LoginPage: React.FC = () => {
                 type={showPw ? 'text' : 'password'}
                 autoComplete="current-password"
                 {...register('password')}
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] px-3.5 py-2.5 pr-10 text-sm focus:border-[#087F5B] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#A8B5D1]/20 bg-[#111936] px-3.5 py-2.5 pr-10 text-sm text-[#F1F5FF] placeholder:text-[#A8B5D1]/55 focus:border-[#00E5FF] focus:outline-none"
                 placeholder="Enter your password"
               />
               <button
                 type="button"
                 onClick={() => setShowPw((s) => !s)}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#10243A]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A8B5D1] hover:text-[#00E5FF]"
               >
                 {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {errors.password && (
-              <p className="mt-1 text-xs font-medium text-[#E53935]">{errors.password.message}</p>
+              <p className="mt-1 text-xs font-medium text-[#FF4D6D]">{errors.password.message}</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#087F5B] py-2.5 text-sm font-bold text-white hover:bg-[#066347] disabled:opacity-50"
+            className="btn-primary-cyan inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm disabled:opacity-50"
           >
             <LogIn className="h-4 w-4" /> {isSubmitting ? 'Signing in...' : 'Log in'}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-[#64748B]">
+        <p className="mt-5 text-center text-xs text-[#A8B5D1]">
           New to Krikbuzz Live?{' '}
-          <Link to="/signup" className="font-bold text-[#087F5B] hover:underline">
+          <Link to="/signup" className="font-bold text-[#00E5FF] hover:underline">
             Create a fan account
           </Link>
         </p>
