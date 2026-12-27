@@ -38,6 +38,7 @@ import { PredictionPanel } from '../components/prediction/PredictionPanel';
 import { FanChatPanel } from '../components/chat/FanChatPanel';
 import { AskMatchPanel } from '../components/ai/AskMatchPanel';
 import { AnalyticsPanel } from '../components/analytics/AnalyticsPanel';
+import { MatchVideoPanel } from '../components/video/MatchVideoPanel';
 
 type TabId = 'overview' | 'scorecard' | 'commentary' | 'analytics' | 'predict' | 'chat' | 'ai';
 
@@ -90,6 +91,17 @@ export const MatchCentrePage: React.FC = () => {
     queryKey: ['insights', matchId],
     queryFn: () => matchService.getInsights(matchId),
     refetchInterval: 20_000,
+  });
+
+  const {
+    data: videosData,
+    isLoading: loadingVideos,
+    isError: errorVideos,
+  } = useQuery({
+    queryKey: ['videos', matchId],
+    queryFn: () => matchService.getVideos(matchId),
+    enabled: Boolean(matchPayload?.match && matchPayload.match.sourceType === 'real'),
+    staleTime: 60_000,
   });
 
   useEffect(() => {
@@ -242,6 +254,16 @@ export const MatchCentrePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {/* Official Video Player / Broadcaster Link (Real Matches Only) */}
+      {match.sourceType === 'real' && (
+        <MatchVideoPanel
+          data={videosData}
+          matchStatus={match.status}
+          isLoading={loadingVideos}
+          isError={errorVideos}
+        />
+      )}
+
       {/* Stadium Broadcast Live Scoreboard Header */}
       <section className="relative overflow-hidden rounded-3xl border border-[#00E5FF]/30 bg-gradient-to-br from-[#182440] via-[#111936] to-[#0B1026] p-5 sm:p-6 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85),0_0_32px_-18px_rgba(0,229,255,0.4)]">
         <div className="pointer-events-none absolute -top-20 right-10 h-56 w-56 rounded-full bg-[#8B5CF6]/18 blur-3xl" aria-hidden="true" />

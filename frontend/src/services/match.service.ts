@@ -4,6 +4,7 @@ import type {
   CommentaryEntryDTO,
   MatchDTO,
   MatchInsightDTO,
+  MatchVideosResponseDTO,
   ScorecardDTO,
 } from '@krikbuzz/shared';
 import { api } from './api';
@@ -81,6 +82,13 @@ export const matchService = {
   async getInsights(matchId: string) {
     const { data } = await api.get<{ insights: MatchInsightDTO[] }>(`/matches/${matchId}/insights`);
     return data.insights;
+  },
+
+  async getVideos(matchId: string, region?: string) {
+    const { data } = await api.get<MatchVideosResponseDTO>(`/matches/${matchId}/videos`, {
+      params: region ? { region } : undefined,
+    });
+    return data;
   },
 
   async simulate(matchId: string, action: 'start' | 'pause' | 'resume' | 'status', intervalMs?: number) {

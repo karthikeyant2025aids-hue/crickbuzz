@@ -526,3 +526,29 @@ export type WsServerEvent =
       code: string;
       message: string;
     };
+
+export type MatchVideoType = 'live' | 'full_replay' | 'highlights';
+
+export interface MatchVideoDTO {
+  id: string;
+  matchId: string;
+  broadcasterName: string;
+  title?: string;
+  videoType: MatchVideoType;
+  watchUrl: string;
+  embedUrl: string | null;
+  embedAuthorized: boolean;
+  regions: string[];
+  subscriptionRequired: boolean;
+  authNote?: string;
+  verified: boolean;
+  verifiedAt: string;
+  source: 'provider' | 'admin_verified';
+}
+
+export interface MatchVideosResponseDTO {
+  matchId: string;
+  videos: MatchVideoDTO[];
+  providerSupportsVideo: boolean;
+  note: string;
+}

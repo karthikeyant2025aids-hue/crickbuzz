@@ -11,7 +11,9 @@ import { toChatDTO, toMatchDTO } from '../utils/mappers.js';
 import { getCommentaryQueueStats } from '../services/ai/commentary.service.js';
 import { getAIUsageSummary } from '../services/ai/quota.service.js';
 import { getProviderStatus, syncRealMatches } from '../services/cricket/providers/providerSync.service.js';
+import { addAdminMatchVideo, removeAdminMatchVideo } from '../services/cricket/video.service.js';
 import { controlSimulator } from '../services/simulator/simulator.service.js';
+import type { CreateMatchVideoInput } from '@krikbuzz/shared';
 import { broadcastToMatch } from '../services/websocket/broadcaster.js';
 import { subscriptionManager } from '../services/websocket/subscriptionManager.js';
 
@@ -193,6 +195,56 @@ export async function toggleMatchEnabled(req: Request, res: Response, next: Next
       targetId: matchId,
     });
     res.status(200).json({ matchId, isEnabled: match.isEnabled });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function createMatchVideoAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const matchId = String(req.params.id);
+    const input = req.body as CreateMatchVideoInput;
+    const video = await addAdminMatchVideo(matchId, input, req.user!.email);
+
+    await AdminAuditLog.create({
+      adminUserId: req.user!.id,
+      adminEmail: req.user!.email,
+      action: 'match_video_added',
+      targetType: 'match',
+      targetId: matchId,
+      metadata: {
+        videoId: video.id,
+        broadcasterName: video.broadcasterName,
+        videoType: video.videoType,
+        embedAuthorized: video.embedAuthorized,
+      },
+    }).catch(() => undefined);
+
+    res.status(201).json({ video });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteMatchVideoAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const matchId = String(req.params.id);
+    const videoId = String(req.params.videoId);
+    const deleted = await removeAdminMatchVideo(matchId, videoId);
+    if (!deleted) {
+      throw new AppError(404, 'VIDEO_NOT_FOUND', 'Match video record not found');
+    }
+
+    await AdminAuditLog.create({
+      adminUserId: req.user!.id,
+      adminEmail: req.user!.email,
+      action: 'match_video_removed',
+      targetType: 'match',
+      targetId: matchId,
+      metadata: { videoId },
+    }).catch(() => undefined);
+
+    res.status(200).json({ deleted: true, videoId });
   } catch (err) {
     next(err);
   }

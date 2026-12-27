@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { adminModerateChatSchema, adminMuteUserSchema } from '@krikbuzz/shared';
+import {
+  adminModerateChatSchema,
+  adminMuteUserSchema,
+  createMatchVideoSchema,
+} from '@krikbuzz/shared';
 import * as adminCtrl from '../controllers/admin.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/role.middleware.js';
@@ -14,3 +18,9 @@ adminRoutes.patch('/chat/:messageId', validateBody(adminModerateChatSchema), adm
 adminRoutes.post('/users/:userId/mute', validateBody(adminMuteUserSchema), adminCtrl.muteUserAdmin);
 adminRoutes.post('/provider/sync', adminCtrl.triggerProviderSync);
 adminRoutes.patch('/matches/:id/toggle', adminCtrl.toggleMatchEnabled);
+adminRoutes.post(
+  '/matches/:id/videos',
+  validateBody(createMatchVideoSchema),
+  adminCtrl.createMatchVideoAdmin
+);
+adminRoutes.delete('/matches/:id/videos/:videoId', adminCtrl.deleteMatchVideoAdmin);

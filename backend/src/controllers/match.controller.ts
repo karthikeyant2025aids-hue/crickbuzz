@@ -5,6 +5,7 @@ import { Match } from '../models/Match.js';
 import { AppError } from '../utils/errors.js';
 import { toBallDTO, toCommentaryDTO, toMatchDTO } from '../utils/mappers.js';
 import { getMatchAnalytics, getMatchScorecard } from '../services/cricket/scorecard.service.js';
+import { getVerifiedMatchVideos } from '../services/cricket/video.service.js';
 import { getMatchInsights } from '../services/ai/summary.service.js';
 import { controlSimulator } from '../services/simulator/simulator.service.js';
 import { DEMO_MATCH_ID } from '../services/simulator/matchScript.js';
@@ -122,6 +123,17 @@ export async function getScorecard(req: Request, res: Response, next: NextFuncti
   try {
     const scorecard = await getMatchScorecard(String(req.params.id));
     res.status(200).json({ scorecard });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMatchVideos(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const matchId = String(req.params.id);
+    const region = typeof req.query.region === 'string' ? req.query.region : undefined;
+    const payload = await getVerifiedMatchVideos(matchId, region);
+    res.status(200).json(payload);
   } catch (err) {
     next(err);
   }

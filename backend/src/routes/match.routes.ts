@@ -21,6 +21,7 @@ matchRoutes.get('/', matchCtrl.listMatches);
 matchRoutes.get('/:id', matchCtrl.getMatch);
 matchRoutes.get('/:id/balls', matchCtrl.getMatchBalls);
 matchRoutes.get('/:id/scorecard', matchCtrl.getScorecard);
+matchRoutes.get('/:id/videos', matchCtrl.getMatchVideos);
 matchRoutes.get('/:id/analytics', matchCtrl.getAnalytics);
 matchRoutes.get('/:id/commentary', matchCtrl.getCommentary);
 matchRoutes.get('/:id/insights', matchCtrl.getInsights);

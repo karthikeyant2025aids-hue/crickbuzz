@@ -81,6 +81,50 @@ export const adminMuteUserSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 
+const httpsUrlSchema = z
+  .string()
+  .trim()
+  .url('Enter a valid URL')
+  .refine((value) => {
+    try {
+      return new URL(value).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'Only https:// URLs are allowed');
+
+export const matchVideoTypeSchema = z.enum(['live', 'full_replay', 'highlights']);
+
+export const createMatchVideoSchema = z
+  .object({
+    broadcasterName: z.string().trim().min(2).max(80),
+    title: z.string().trim().max(120).optional(),
+    videoType: matchVideoTypeSchema,
+    watchUrl: httpsUrlSchema,
+    embedUrl: httpsUrlSchema.nullable().optional(),
+    embedAuthorized: z.boolean().default(false),
+    regions: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^(GLOBAL|[A-Z]{2})$/, 'Use GLOBAL or 2-letter ISO country code')
+      )
+      .min(1, 'Specify at least one region')
+      .max(50),
+    subscriptionRequired: z.boolean().default(false),
+    authNote: z.string().trim().max(240).optional(),
+    verified: z.boolean().default(true),
+  })
+  .refine(
+    (data) => (data.embedAuthorized ? Boolean(data.embedUrl) : !data.embedUrl),
+    {
+      message: 'embedUrl is required when embedAuthorized is true and must be omitted otherwise',
+      path: ['embedUrl'],
+    }
+  );
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreatePredictionInput = z.infer<typeof createPredictionSchema>;
@@ -89,3 +133,4 @@ export type CreateReactionInput = z.infer<typeof createReactionSchema>;
 export type AskMatchInput = z.infer<typeof askMatchSchema>;
 export type SimulateActionInput = z.infer<typeof simulateActionSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type CreateMatchVideoInput = z.infer<typeof createMatchVideoSchema>;
